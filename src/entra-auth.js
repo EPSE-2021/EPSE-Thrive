@@ -19,6 +19,10 @@ let client;
 let clientInitialization;
 let lastAuthenticatedDetail = null;
 let localTokenActive = false;
+let localDevToken = null;
+let activeAccessToken = null;
+let activeAccount = null;
+let selectedOrganizationId = null;
 
 function ensureClient() {
   if (!entraConfigured) {
@@ -47,10 +51,12 @@ async function initializeClient(app) {
   return clientInitialization;
 }
 
-async function readProfile(accessToken, account) {
+async function readProfile(accessToken, account, organizationId = selectedOrganizationId) {
+  const headers = { Authorization: `Bearer ${accessToken}`, Accept: "application/json" };
+  if (organizationId) headers["X-Organization-ID"] = organizationId;
   const response = await fetch(`${apiBase}/me`, {
     method: "GET",
-    headers: { Authorization: `Bearer ${accessToken}`, Accept: "application/json" },
+    headers,
     credentials: "omit",
     cache: "no-store",
   });
@@ -67,9 +73,19 @@ async function readProfile(accessToken, account) {
       !Array.isArray(profile.roles) || !Array.isArray(profile.permissions)) {
     throw new Error("The EPSE API returned an incomplete profile response.");
   }
+  const organizationResponse = await fetch(`${apiBase}/me/organizations`, {
+    method: "GET", headers, credentials: "omit", cache: "no-store",
+  });
+  if (!organizationResponse.ok) throw new Error(`Organization memberships could not be loaded (${organizationResponse.status}).`);
+  const organizationData = await organizationResponse.json();
+  if (!Array.isArray(organizationData.organizations)) throw new Error("The EPSE API returned an incomplete organization list.");
+  activeAccessToken = accessToken;
+  activeAccount = account;
+  selectedOrganizationId = profile.organization_id || organizationData.selected_organization_id || null;
   lastAuthenticatedDetail = {
     profile,
     account: account ? { name: account.name || "", username: account.username || "" } : null,
+    organizations: organizationData.organizations,
   };
   emit("epse:authenticated", lastAuthenticatedDetail);
 }
@@ -121,6 +137,39 @@ window.EPSEAuth = {
     }
   },
 
+  async setOrganizationContext(organizationId) {
+    if (!lastAuthenticatedDetail) throw new Error("Sign in before choosing an organization.");
+    const value = String(organizationId || "").trim() || null;
+    const previous = selectedOrganizationId;
+    selectedOrganizationId = value;
+    try {
+      const token = localDevToken || activeAccessToken;
+      if (!token) throw new Error("The current API token is unavailable; sign in again.");
+      await readProfile(token, activeAccount, value);
+    } catch (error) {
+      selectedOrganizationId = previous;
+      throw error;
+    }
+  },
+
+  async apiFetch(path, options = {}) {
+    let token = localDevToken;
+    if (!token) {
+      const app = ensureClient();
+      await initializeClient(app);
+      const account = activeAccount || app.getActiveAccount() || app.getAllAccounts()[0];
+      if (!account) throw new Error("Sign in before calling the EPSE API.");
+      const result = await app.acquireTokenSilent({ account, scopes: [apiScope] });
+      token = result.accessToken;
+      activeAccessToken = token;
+      activeAccount = account;
+    }
+    const headers = new Headers(options.headers || {});
+    headers.set("Authorization", `Bearer ${token}`);
+    if (selectedOrganizationId) headers.set("X-Organization-ID", selectedOrganizationId);
+    return fetch(new URL(String(path).replace(/^\\//, ""), `${apiBase}/`), { ...options, headers, credentials: "omit" });
+  },
+
   async signInWithLocalToken(token) {
     if (!localAuthEnabled) throw new Error("Local synthetic-token sign-in is disabled in this build.");
     const value = String(token || "").trim();
@@ -129,9 +178,11 @@ window.EPSEAuth = {
     emit("epse:auth-error", { message: "" });
     try {
       localTokenActive = true;
+      localDevToken = value;
       await readProfile(value, null);
     } catch (error) {
       localTokenActive = false;
+      localDevToken = null;
       throw error;
     } finally {
       emit("epse:auth-loading", { loading: false });
@@ -141,6 +192,8 @@ window.EPSEAuth = {
   async signOut() {
     if (localTokenActive) {
       localTokenActive = false;
+      localDevToken = null;
+      activeAccessToken = null;
       window.location.reload();
       return;
     }
