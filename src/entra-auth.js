@@ -167,7 +167,8 @@ window.EPSEAuth = {
     const headers = new Headers(options.headers || {});
     headers.set("Authorization", `Bearer ${token}`);
     if (selectedOrganizationId) headers.set("X-Organization-ID", selectedOrganizationId);
-    return fetch(new URL(String(path).replace(/^\\//, ""), `${apiBase}/`), { ...options, headers, credentials: "omit" });
+    const endpoint = String(path).startsWith("http") ? String(path) : `${apiBase}/${String(path).split("/").filter(Boolean).join("/")}`;
+    return fetch(endpoint, { ...options, headers, credentials: "omit" });
   },
 
   async signInWithLocalToken(token) {
