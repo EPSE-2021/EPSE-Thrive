@@ -16,6 +16,8 @@ window.EPSE_ENTRA_CONFIGURED = entraConfigured;
 const emit = (name, detail = {}) => window.dispatchEvent(new CustomEvent(name, { detail }));
 const notifyError = (message) => emit("epse:auth-error", { message });
 let client;
+let clientInitialization;
+let lastAuthenticatedDetail = null;
 let localTokenActive = false;
 
 function ensureClient() {
@@ -40,6 +42,11 @@ function ensureClient() {
   return client;
 }
 
+async function initializeClient(app) {
+  clientInitialization ||= app.initialize();
+  return clientInitialization;
+}
+
 async function readProfile(accessToken, account) {
   const response = await fetch(`${apiBase}/me`, {
     method: "GET",
@@ -60,10 +67,11 @@ async function readProfile(accessToken, account) {
       !Array.isArray(profile.roles) || !Array.isArray(profile.permissions)) {
     throw new Error("The EPSE API returned an incomplete profile response.");
   }
-  emit("epse:authenticated", {
+  lastAuthenticatedDetail = {
     profile,
     account: account ? { name: account.name || "", username: account.username || "" } : null,
-  });
+  };
+  emit("epse:authenticated", lastAuthenticatedDetail);
 }
 
 async function acquireAndLoad(account) {
@@ -78,10 +86,10 @@ async function initialize() {
 
   try {
     const app = ensureClient();
-    await app.initialize();
+    await initializeClient(app);
     const redirectResult = await app.handleRedirectPromise();
     const account = redirectResult?.account || app.getActiveAccount() || app.getAllAccounts()[0];
-    if (redirectResult?.account) app.setActiveAccount(redirectResult.account);
+    if (account) app.setActiveAccount(account);
     if (account) {
       emit("epse:auth-loading", { loading: true });
       await acquireAndLoad(account);
@@ -94,12 +102,14 @@ async function initialize() {
 }
 
 window.EPSEAuth = {
+  getCurrentProfile() { return lastAuthenticatedDetail; },
+
   async signIn() {
     emit("epse:auth-error", { message: "" });
     emit("epse:auth-loading", { loading: true });
     try {
       const app = ensureClient();
-      await app.initialize();
+      await initializeClient(app);
       await app.loginRedirect({
         scopes: [apiScope],
         redirectUri,
@@ -136,7 +146,7 @@ window.EPSEAuth = {
     }
     if (entraConfigured && client) {
       const app = ensureClient();
-      await app.initialize();
+      await initializeClient(app);
       await app.logoutRedirect({ account: app.getActiveAccount() || undefined, postLogoutRedirectUri: redirectUri });
       return;
     }
