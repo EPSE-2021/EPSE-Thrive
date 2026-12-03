@@ -4885,7 +4885,7 @@ function App(){
     const uiRoles=[...new Set((profile?.roles||[]).map(r=>uiRoleMap[r]).filter(Boolean))];
     const priority=["Admin","Provider","Youth","Family","Adult","Organization staff","Peer support"];
     const activeRole=priority.find(r=>uiRoles.includes(r))||"Account";
-    const current={id:profile.user_id,name:account?.name||"EPSE member",email:account?.username||"",roles:profile.roles,permissions:profile.permissions,organizationId:profile.organization_id,organizations,features:profile.features,uiRoles,role:activeRole,avatar:(account?.name||"E").slice(0,1).toUpperCase(),color:"#0C7A6A",bg:"#EDFAF6",provider:"entra"};
+    const current={id:profile.user_id,name:account?.name||"EPSE member",email:account?.username||"",roles:profile.roles,permissions:profile.permissions,organizationId:profile.organization_id,organizations,org:organizations.find(o=>o.id===profile.organization_id)?.name||"",features:profile.features,uiRoles,role:activeRole,avatar:(account?.name||"E").slice(0,1).toUpperCase(),color:"#0C7A6A",bg:"#EDFAF6",provider:"entra"};
     const pageMap={Youth:"youth",Family:"family",Provider:"provider",Admin:"coordinator"};
     setCurrentUser(current);
     setRole(activeRole);
