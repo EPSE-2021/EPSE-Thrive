@@ -919,13 +919,8 @@ const Sidebar=({page,nav,role,dark,setDark,collapsed,setCollapsed,onSearch,curre
     ],
   };
   // Normalize role key — Family maps to Family, etc.
-  const navRole = role === "Family" ? "Family"
-    : role === "Veteran" ? "Veteran"
-    : role === "School" ? "School"
-    : role === "Provider" ? "Provider"
-    : role === "Admin" ? "Admin"
-    : "Youth";
-  const secs = NAV_BY_ROLE[navRole] || NAV_BY_ROLE.Youth;
+  const navRole = ["Family","Veteran","School","Provider","Admin","Youth"].includes(role) ? role : null;
+  const secs = NAV_BY_ROLE[navRole] || [{label:"Main",items:[{id:"home",e:"🏠",label:"Home"}]}];
   return(
     <aside className="sidebar-desktop" style={{width:collapsed?"60px":"var(--sb-w)",flexShrink:0,background:"var(--sb)",borderRight:"1.5px solid var(--sb-bdr)",display:"flex",flexDirection:"column",height:"100vh",overflow:"hidden",transition:"width .22s ease"}}>
       <div style={{padding:"20px 20px 16px",borderBottom:"1px solid var(--sb-bdr)"}}>
@@ -4965,45 +4960,8 @@ function App(){
             </div>
           )}
           <main className="main-area" ref={mainRef} id="main-content" style={{flex:1,overflowY:"auto",padding:"28px 32px",background:"var(--bg)"}} tabIndex={-1} aria-label="Page content">
-            {/* Route guard — synchronous, no flash */}
-            {(()=>{
-              // Pages restricted to specific roles
-              const ROLE_GUARDS = {
-                youth:         ["Youth"],
-                journal:       ["Youth","Veteran","Family"],
-                mood:          ["Youth","Veteran","Family"],
-                family:        ["Family"],
-                veteran:       ["Veteran"],
-                provider:      ["Provider"],
-                coordinator:   ["Admin"],
-                cssrs:         ["Provider","Admin"],
-                trauma:        ["Provider","Admin"],
-                notes:         ["Provider","Admin"],
-                treatment:     ["Provider","Admin"],
-                screening:     ["Provider","Admin"],
-                school:        ["School","Admin"],
-                quick_referral:["School","Admin"],
-                school_dash:   ["School","Admin"],
-                analytics:     ["Admin","Provider"],
-                impact:        ["Admin"],
-                intake:        ["Admin","Provider"],
-                calendar:      ["Provider","Admin"],
-                ehr:           ["Provider","Admin"],
-              };
-              const HOME_BY_ROLE = {
-                Youth:"youth", Family:"family", Veteran:"veteran",
-                School:"school", Provider:"provider", Admin:"coordinator",
-              };
-              const allowed = ROLE_GUARDS[page];
-              const accessOk = page==="home" || Boolean(allowed && allowed.some(r=>currentUser?.uiRoles?.includes(r)));
-              // Synchronously determine what to render
-              const renderPage = accessOk ? page : (HOME_BY_ROLE[role]||"home");
-              // If mismatch, also update state so URL/breadcrumb stay in sync
-              if(!accessOk && renderPage !== page){
-                requestAnimationFrame(()=>setPage(renderPage));
-              }
-              return routes[renderPage]||routes.home;
-            })()}
+            {routes[page] || routes.home}
+}
           </main>
         </div>
       </div>}
