@@ -739,6 +739,7 @@ const SignInPage = () => {
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
+    setLocalEnabled(Boolean(window.EPSE_LOCAL_AUTH_ENABLED));
     const ready = e => setLocalEnabled(Boolean(e.detail?.localAuthEnabled));
     const authError = e => { setError(e.detail?.message || "Authentication could not be completed."); setLoading(false); };
     const authLoading = e => setLoading(Boolean(e.detail?.loading));
