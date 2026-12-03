@@ -990,6 +990,8 @@ const Sidebar=({page,nav,role,dark,setDark,collapsed,setCollapsed,onSearch,curre
 };
 
 const RoleBar=({role,setRole,nav,onNotif,lang,setLang,simpleMode,setSimpleMode,currentUser})=>{
+  const [organizationError,setOrganizationError]=useState("");
+  const organizations=currentUser?.organizations||[];
   const roles=currentUser?.uiRoles||[];
   const roleMeta={Youth:"🌱",Family:"🏡",Provider:"🩺",Admin:"🔗",Adult:"👤","Organization staff":"🏢","Peer support":"🤝"};
   const rolePages={Youth:"youth",Family:"family",Provider:"provider",Admin:"coordinator"};
@@ -1002,6 +1004,13 @@ const RoleBar=({role,setRole,nav,onNotif,lang,setLang,simpleMode,setSimpleMode,c
         </button>
       )) : <span style={{fontSize:12,color:"var(--tx5)"}}>No role assigned</span>}
       <div style={{marginLeft:"auto",display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
+        {organizations.length>0 && <label style={{display:"flex",alignItems:"center",gap:6,fontSize:12,color:"var(--tx4)",fontWeight:700}}>Organization
+          <select aria-label="Active organization" value={currentUser?.organizationId||""} onChange={e=>{setOrganizationError("");window.EPSEAuth?.setOrganizationContext(e.target.value).catch(err=>setOrganizationError(err instanceof Error?err.message:"Could not change organization."));}} style={{maxWidth:230,padding:"6px 8px",border:"1px solid var(--bdr)",borderRadius:8,background:"var(--card)",color:"var(--tx2)",fontFamily:"inherit"}}>
+            <option value="">No organization selected</option>
+            {organizations.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}
+          </select>
+        </label>}
+        {organizationError&&<span role="alert" style={{fontSize:11,color:"#991B1B"}}>{organizationError}</span>}
         <span style={{fontSize:11.5,color:"var(--tx5)",fontWeight:600}}>Prototype · all data fictional</span>
         <button onClick={()=>setLang(l=>l==="en"?"es":"en")} title="Toggle Spanish / English" style={{background:lang==="es"?"#DBEAFE":"var(--bg2)",border:"1px solid var(--bdr)",borderRadius:"var(--r-sm)",padding:"5px 10px",cursor:"pointer",fontSize:12.5,fontWeight:700,color:"var(--tx4)",fontFamily:"inherit",minHeight:34}}>🌐 {lang==="en"?"Español":"English"}</button>
         <button onClick={()=>setSimpleMode(v=>!v)} title="Toggle simple reading mode" style={{background:simpleMode?"#FEF3C7":"var(--bg2)",border:"1px solid var(--bdr)",borderRadius:"var(--r-sm)",padding:"5px 10px",cursor:"pointer",fontSize:12.5,fontWeight:700,color:"var(--tx4)",fontFamily:"inherit",minHeight:34}}>📖 {simpleMode?"Standard":"Simple"}</button>
@@ -4850,6 +4859,8 @@ function App(){
   useEffect(()=>{
     const authenticated=e=>handleSignIn(e.detail||{});
     window.addEventListener("epse:authenticated",authenticated);
+    const restored=window.EPSEAuth?.getCurrentProfile?.();
+    if(restored) authenticated({detail:restored});
     return()=>window.removeEventListener("epse:authenticated",authenticated);
   },[]);
 
@@ -4868,12 +4879,12 @@ function App(){
 
   const nav=p=>{setPage(p);if(mainRef.current)mainRef.current.scrollTop=0;};
 
-  const handleSignIn=({profile,account})=>{
+  const handleSignIn=({profile,account,organizations=[]})=>{
     const uiRoleMap={youth:"Youth",caregiver:"Family",provider:"Provider",org_admin:"Admin",super_admin:"Admin",adult:"Adult",organization_staff:"Organization staff",peer_support:"Peer support"};
     const uiRoles=[...new Set((profile?.roles||[]).map(r=>uiRoleMap[r]).filter(Boolean))];
     const priority=["Admin","Provider","Youth","Family","Adult","Organization staff","Peer support"];
     const activeRole=priority.find(r=>uiRoles.includes(r))||"Account";
-    const current={id:profile.user_id,name:account?.name||"EPSE member",email:account?.username||"",roles:profile.roles,permissions:profile.permissions,organizationId:profile.organization_id,features:profile.features,uiRoles,role:activeRole,avatar:(account?.name||"E").slice(0,1).toUpperCase(),color:"#0C7A6A",bg:"#EDFAF6",provider:"entra"};
+    const current={id:profile.user_id,name:account?.name||"EPSE member",email:account?.username||"",roles:profile.roles,permissions:profile.permissions,organizationId:profile.organization_id,organizations,features:profile.features,uiRoles,role:activeRole,avatar:(account?.name||"E").slice(0,1).toUpperCase(),color:"#0C7A6A",bg:"#EDFAF6",provider:"entra"};
     const pageMap={Youth:"youth",Family:"family",Provider:"provider",Admin:"coordinator"};
     setCurrentUser(current);
     setRole(activeRole);
