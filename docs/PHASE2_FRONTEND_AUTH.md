@@ -1,6 +1,6 @@
 # Phase 2 frontend authentication
 
-The prototype now uses Microsoft Entra ID through MSAL Browser. After the redirect, the client requests the configured API scope and calls `GET /me` and `GET /me/organizations`. Role names and permissions come from the API profile backed by EPSE database assignments. Email and provider claims do not determine an EPSE role. The organization selector loads only the signed-in account's active memberships; changing it revalidates the organization context through `/me`.
+The prototype now uses Microsoft Entra ID through MSAL Browser. The static `public/connected/index.html` route is the success destination for the SMART callback; set the API's `SMART_CONNECTED_URL` to the deployed `/connected/` URL. After the redirect, the client requests the configured API scope and calls `GET /me` and `GET /me/organizations`. Role names and permissions come from the API profile backed by EPSE database assignments. Email and provider claims do not determine an EPSE role. The organization selector loads only the signed-in account's active memberships; changing it revalidates the organization context through `/me`.
 
 All actual authorization is enforced by the API. The prototype's remaining pages contain fictional data and are navigation-only examples; they are not protected-data features. Clinical, journal, FHIR and AHDS API routes remain disabled until their Phase 3 safeguards are implemented.
 
