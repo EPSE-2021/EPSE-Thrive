@@ -20,7 +20,7 @@ Local synthetic tokens require the API to be in a local/development/test environ
 
 Configure an Entra SPA registration and delegated API scope that match the API's `auth.py` configuration. Set `VITE_ENTRA_CLIENT_ID`, `VITE_ENTRA_API_SCOPE`, and either `VITE_ENTRA_TENANT_ID` or `VITE_ENTRA_AUTHORITY`. Set `VITE_ENTRA_REDIRECT_URI` to an exact registered redirect URI and include the frontend origin in the API's exact `FRONTEND_ORIGINS` list. For B2C/CIAM, use the authority shape required by that tenant and align it with the issuer validation configuration in the API.
 
-For GitHub Pages, frontend environment values must be supplied to the build workflow; static-site build values are public configuration, never secrets. No tenant registration, GitHub Pages deployment, production API, or Azure resource is changed by this draft.
+For GitHub Pages, configure repository Actions variables named `VITE_API_BASE_URL`, `VITE_ENTRA_CLIENT_ID`, `VITE_ENTRA_TENANT_ID` (or `VITE_ENTRA_AUTHORITY`), `VITE_ENTRA_API_SCOPE`, and `VITE_ENTRA_REDIRECT_URI`. The deployment workflow passes these public values to the Vite build; the redirect URI and API origin must also be registered/configured at Entra and the API. Static-site build values are public configuration, never secrets. No tenant registration, GitHub Pages deployment, production API, or Azure resource is changed by this draft.
 
 ## Browser API helper
 
