@@ -9,7 +9,7 @@ export function printConsent(document){
  frame.onload=()=>{
   const target=frame.contentWindow;
   target.addEventListener('afterprint',()=>frame.remove(),{once:true});
-  try{target.focus();target.print();}catch{frame.remove();window.alert('Printing could not open. Please try again using your browser's print settings.');}
+  try{target.focus();target.print();}catch{frame.remove();window.alert("Printing could not open. Please try again using your browser's print settings.");}
  };
  frame.srcdoc=consentPrintHtml(document);
  window.document.body.appendChild(frame);
