@@ -732,255 +732,67 @@ const NotificationsPanel=({onClose,nav})=>{
 // SIGN-IN PAGE — Microsoft Entra + Google OAuth
 // Demo version simulates auth flow for prototype
 // Real integration: see auth-integration.js reference file
-// ══════════════════════════════════════════════════════════
-const DEMO_USERS = [
-  {id:"u1", name:"Jordan Thompson",    email:"jordan.t@student.jcs.edu",        role:"Youth",    population:"MIDDLE_YOUTH", org:"Parker High School",       avatar:"JT", color:"#0C7A6A", bg:"#EDFAF6", provider:"microsoft", dob:"2010-04-15", veteran:false},
-  {id:"u2", name:"Marcus Williams",    email:"m.williams22@gmail.com",           role:"Youth",    population:"OLDER_YOUTH",  org:"UAB — self-referral",      avatar:"MW", color:"#047857", bg:"#ECFDF5", provider:"google",    dob:"2003-06-18", veteran:false},
-  {id:"u3", name:"Robert V.",          email:"r.vasquez@gmail.com",              role:"Youth",    population:"ADULT",        org:"Self-referral",            avatar:"RV", color:"#92400E", bg:"#FEF3C7", provider:"microsoft", dob:"1998-05-29", veteran:true,  branch:"Army", era:"Post-9/11", roleLabel:"Adult · Veteran"},
-  {id:"u4", name:"Ms. Sarah Thompson", email:"s.thompson@gmail.com",             role:"Family",   population:null,           org:"Family / Guardian",        avatar:"ST", color:"#1D4ED8", bg:"#EFF6FF", provider:"google",    dob:null,         veteran:false},
-  {id:"u5", name:"Tamara Johnson",     email:"tjohnson@jeffersonhigh.k12.al.us", role:"School",   population:null,           org:"Jefferson High School",    avatar:"TJ", color:"#92400E", bg:"#FFFBEB", provider:"microsoft", dob:null,         veteran:false},
-  {id:"u6", name:"Fictional Provider — Dr. Marcus Williams",email:"mwilliams@jcbh.org",role:"Provider",population:null,   org:"Jefferson County BH",      avatar:"FP", color:"#047857", bg:"#ECFDF5", provider:"microsoft", dob:null,         veteran:false},
-  {id:"u7", name:"Maria Lopez",        email:"m.lopez@econnectyouth.org",        role:"Admin",    population:null,           org:"EPSE Enterprises LLC",     avatar:"ML", color:"#5B21B6", bg:"#F5F3FF", provider:"microsoft", dob:null,         veteran:false},
-];
+const SignInPage = () => {
+  const [localEnabled, setLocalEnabled] = useState(Boolean(window.EPSE_LOCAL_AUTH_ENABLED));
+  const [localToken, setLocalToken] = useState("");
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
-const ROLE_DESCRIPTIONS = {
-  Youth:    {icon:"🌱", desc:"Access your wellness check-ins, journaling, care team, and coping toolkit."},
-  Parent:   {icon:"🏡", desc:"Manage your child's referral, consent settings, and stay connected with their care team."},
-  School:   {icon:"🏫", desc:"Submit referrals, track student progress, and coordinate with care providers."},
-  Provider: {icon:"🩺", desc:"Review referrals, conduct screenings, manage your caseload, and document sessions."},
-  Admin:    {icon:"🔗", desc:"Manage cases, match clients to providers, and monitor program analytics."},
-};
+  useEffect(() => {
+    setLocalEnabled(Boolean(window.EPSE_LOCAL_AUTH_ENABLED));
+    const ready = e => setLocalEnabled(Boolean(e.detail?.localAuthEnabled));
+    const authError = e => { setError(e.detail?.message || "Authentication could not be completed."); setLoading(false); };
+    const authLoading = e => setLoading(Boolean(e.detail?.loading));
+    window.addEventListener("epse:auth-ready", ready);
+    window.addEventListener("epse:auth-error", authError);
+    window.addEventListener("epse:auth-loading", authLoading);
+    return () => {
+      window.removeEventListener("epse:auth-ready", ready);
+      window.removeEventListener("epse:auth-error", authError);
+      window.removeEventListener("epse:auth-loading", authLoading);
+    };
+  }, []);
 
-// Population labels for sign-in display
-const POP_SIGN_IN_LABEL = {
-  EARLY_YOUTH:  {label:"Early Youth",  icon:"🌱", sub:"Ages 10–14"},
-  MIDDLE_YOUTH: {label:"Middle Youth", icon:"🌿", sub:"Ages 15–17"},
-  OLDER_YOUTH:  {label:"Older Youth",  icon:"🌳", sub:"Ages 18–24"},
-  ADULT:        {label:"Adult",        icon:"👤", sub:"Ages 25+"},
-  VETERAN:      {label:"Veteran",      icon:"🎖️", sub:"Military / Veteran"},
-};
-
-const SignInPage = ({onSignIn}) => {
-  const[step, setStep] = useState("choose");        // choose | microsoft | google | demo
-  const[loading, setLoading] = useState(false);
-  const[loadingText, setLoadingText] = useState("");
-  const[selectedProvider, setSelectedProvider] = useState(null);
-  const[email, setEmail] = useState("");
-  const[password, setPassword] = useState("");
-  const[error, setError] = useState("");
-  const[demoUser, setDemoUser] = useState(null);
-
-  const simulateMicrosoftAuth = () => {
-    setStep("microsoft");
+  const signInLocal = async () => {
     setError("");
+    try {
+      await window.EPSEAuth.signInWithLocalToken(localToken);
+      setLocalToken("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Local sign-in failed.");
+    }
   };
 
-  const simulateGoogleAuth = () => {
-    setStep("google");
-    setError("");
-  };
-
-  const handleMicrosoftLogin = () => {
-    if(!email.includes("@")) { setError("Please enter a valid email address."); return; }
-    setLoading(true);
-    setLoadingText("Connecting to Microsoft Entra ID...");
-    setTimeout(()=>{
-      setLoadingText("Verifying your identity...");
-      setTimeout(()=>{
-        setLoadingText("Loading your EPSE-Thrive permissions...");
-        setTimeout(()=>{
-          setLoading(false);
-          // Match demo user by email or assign role by domain
-          const match = DEMO_USERS.find(u=>u.email.toLowerCase()===email.toLowerCase()&&u.provider==="microsoft");
-          if(match){ onSignIn(match); }
-          else {
-            // Auto-assign role by email domain
-            let role = "Parent";
-            if(email.includes(".k12.al.us")||email.includes("school")) role="School";
-            else if(email.includes("jcbh")||email.includes("clinic")||email.includes("therapist")) role="Provider";
-            else if(email.includes("econnect")||email.includes("coordinator")) role="Admin";
-            else if(email.includes("student")) role="Youth";
-            onSignIn({id:"demo",name:email.split("@")[0],email,role,org:"Demo Account",avatar:email[0].toUpperCase(),color:"#0C7A6A",bg:"#EDFAF6",provider:"microsoft"});
-          }
-        }, 1000);
-      }, 1200);
-    }, 1000);
-  };
-
-  const handleGoogleLogin = () => {
-    if(!email.includes("@")) { setError("Please enter a valid email address."); return; }
-    setLoading(true);
-    setLoadingText("Connecting to Google...");
-    setTimeout(()=>{
-      setLoadingText("Verifying your Google account...");
-      setTimeout(()=>{
-        setLoading(false);
-        const match = DEMO_USERS.find(u=>u.email.toLowerCase()===email.toLowerCase()&&u.provider==="google");
-        onSignIn(match||{id:"demo",name:email.split("@")[0],email,role:"Family",org:"Demo Account",avatar:email[0].toUpperCase(),color:"#1D4ED8",bg:"#EFF6FF",provider:"google"});
-      }, 1500);
-    }, 1000);
-  };
-
-  const handleDemoLogin = (user) => {
-    setLoading(true);
-    setLoadingText(`Signing in as ${user.name}...`);
-    setTimeout(()=>{
-      setLoading(false);
-      onSignIn(user);
-    }, 1200);
-  };
-
-  return(
+  return (
     <div style={{minHeight:"100vh",background:"linear-gradient(135deg,#2F3E9E 0%,#00B8A9 60%,#7BE0D6 100%)",display:"flex",alignItems:"center",justifyContent:"center",padding:20,fontFamily:"Nunito,system-ui,sans-serif"}}>
       <div style={{width:"100%",maxWidth:480}}>
-
-        {/* Brand */}
-        <div style={{textAlign:"center",marginBottom:32}}>
-          <div style={{width:64,height:64,borderRadius:18,background:"rgba(255,255,255,.2)",border:"2px solid rgba(255,255,255,.4)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:30,margin:"0 auto 16px",boxShadow:"0 4px 20px rgba(0,0,0,.2)"}}>🔗</div>
+        <div style={{textAlign:"center",marginBottom:28}}>
+          <div style={{width:64,height:64,borderRadius:18,background:"rgba(255,255,255,.2)",border:"2px solid rgba(255,255,255,.4)",display:"flex",alignItems:"center",justifyContent:"center",fontSize:30,margin:"0 auto 16px"}}>🔗</div>
           <div style={{fontSize:26,fontWeight:900,color:"white",marginBottom:4}}>EPSE-Thrive</div>
-          <div style={{fontSize:14,color:"rgba(255,255,255,.75)"}}>Resilience & Support Coordination</div>
+          <div style={{fontSize:14,color:"rgba(255,255,255,.85)"}}>Resilience & Support Coordination</div>
         </div>
-
-        {/* Loading overlay */}
-        {loading&&(
-          <div style={{background:"white",borderRadius:"var(--r-lg)",padding:"48px 40px",textAlign:"center",boxShadow:"0 24px 64px rgba(0,0,0,.3)"}}>
-            <div style={{width:52,height:52,borderRadius:"50%",border:"4px solid var(--teal-lt)",borderTop:"4px solid var(--teal)",margin:"0 auto 20px",animation:"spin 1s linear infinite"}}/>
-            <div style={{fontSize:16,fontWeight:700,color:"var(--tx2)",marginBottom:4}}>{loadingText}</div>
-            <div style={{fontSize:13,color:"var(--tx5)"}}>This is a secure, encrypted connection.</div>
-          </div>
-        )}
-
-        {/* Step: Choose provider — CLEAN enterprise login, no demo accounts */}
-        {!loading&&step==="choose"&&(
-          <div style={{background:"white",borderRadius:"var(--r-lg)",padding:"44px 40px",boxShadow:"0 24px 64px rgba(0,0,0,.28)"}}>
-            <h1 style={{fontSize:23,fontWeight:900,color:"#111827",marginBottom:6,textAlign:"center"}}>Sign in to EPSE-Thrive</h1>
-            <p style={{fontSize:14,color:"#6B7280",textAlign:"center",marginBottom:32,lineHeight:1.6}}>Secure resilience and support coordination platform.<br/>Your role is automatically assigned based on your account.</p>
-
-            {/* Microsoft button */}
-            <button onClick={simulateMicrosoftAuth}
-              style={{width:"100%",display:"flex",alignItems:"center",gap:14,padding:"15px 20px",borderRadius:"var(--r-sm)",border:"2px solid #E5E7EB",background:"white",cursor:"pointer",marginBottom:12,fontFamily:"inherit",transition:"all .15s",minHeight:58}}
-              onMouseEnter={e=>{e.currentTarget.style.borderColor="#2F3E9E";e.currentTarget.style.background="#ECEEFF";}}
-              onMouseLeave={e=>{e.currentTarget.style.borderColor="#E5E7EB";e.currentTarget.style.background="white";}}>
-              <svg width="22" height="22" viewBox="0 0 21 21" fill="none">
-                <rect x="1" y="1" width="9" height="9" fill="#F25022"/>
-                <rect x="11" y="1" width="9" height="9" fill="#7FBA00"/>
-                <rect x="1" y="11" width="9" height="9" fill="#00A4EF"/>
-                <rect x="11" y="11" width="9" height="9" fill="#FFB900"/>
-              </svg>
-              <div style={{textAlign:"left",flex:1}}>
-                <div style={{fontSize:15,fontWeight:700,color:"#111827"}}>Continue with Microsoft</div>
-                <div style={{fontSize:12,color:"#6B7280"}}>Microsoft Entra ID · Azure · Microsoft 365</div>
-              </div>
-              <span style={{fontSize:12,background:"#ECEEFF",color:"#2F3E9E",padding:"3px 9px",borderRadius:99,fontWeight:700}}>Recommended</span>
-            </button>
-
-            {/* Google button */}
-            <button onClick={simulateGoogleAuth}
-              style={{width:"100%",display:"flex",alignItems:"center",gap:14,padding:"15px 20px",borderRadius:"var(--r-sm)",border:"2px solid #E5E7EB",background:"white",cursor:"pointer",marginBottom:32,fontFamily:"inherit",transition:"all .15s",minHeight:58}}
-              onMouseEnter={e=>{e.currentTarget.style.borderColor="#DB4437";e.currentTarget.style.background="#FFF5F5";}}
-              onMouseLeave={e=>{e.currentTarget.style.borderColor="#E5E7EB";e.currentTarget.style.background="white";}}>
-              <svg width="22" height="22" viewBox="0 0 24 24">
-                <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
-                <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
-                <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/>
-                <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
-              </svg>
-              <div style={{textAlign:"left",flex:1}}>
-                <div style={{fontSize:15,fontWeight:700,color:"#111827"}}>Continue with Google</div>
-                <div style={{fontSize:12,color:"#6B7280"}}>Gmail · Google Workspace · School accounts</div>
-              </div>
-            </button>
-
-            <div style={{textAlign:"center",marginBottom:12}}>
-              <button onClick={()=>setStep("demo")} style={{background:"none",border:"none",cursor:"pointer",fontSize:13.5,color:"#6B7280",fontFamily:"inherit",textDecoration:"underline",textDecorationColor:"#D1D5DB"}}>
-                Exploring the prototype? Try a demo experience →
-              </button>
+        <div style={{background:"white",borderRadius:"var(--r-lg)",padding:"38px 36px",boxShadow:"0 24px 64px rgba(0,0,0,.28)"}}>
+          <h1 style={{fontSize:23,fontWeight:900,color:"#111827",marginBottom:8,textAlign:"center"}}>Sign in to EPSE-Thrive</h1>
+          <p style={{fontSize:14,color:"#4B5563",textAlign:"center",marginBottom:24,lineHeight:1.6}}>Your EPSE roles and organization access are loaded from the API after sign-in.</p>
+          {error && <div role="alert" style={{padding:"11px 13px",borderRadius:8,background:"#FFF5F5",border:"1px solid #FECACA",color:"#991B1B",fontSize:13,marginBottom:16}}>{error}</div>}
+          <button type="button" disabled={loading} onClick={()=>window.EPSEAuth?.signIn()} style={{width:"100%",padding:"14px 18px",borderRadius:10,border:"none",background:"#2F3E9E",color:"white",fontSize:15,fontWeight:800,cursor:loading?"wait":"pointer",opacity:loading ? 0.7 : 1}}>
+            {loading ? "Connecting…" : "Continue with Microsoft Entra"}
+          </button>
+          {localEnabled && (
+            <div style={{marginTop:22,paddingTop:20,borderTop:"1px solid #E5E7EB"}}>
+              <label htmlFor="local-token" style={{display:"block",fontSize:13,fontWeight:800,color:"#374151",marginBottom:8}}>Local synthetic development token</label>
+              <textarea id="local-token" value={localToken} onChange={e=>setLocalToken(e.target.value)} rows={3} autoComplete="off" spellCheck="false" style={{width:"100%",padding:11,border:"1px solid #CBD5E1",borderRadius:8,fontFamily:"monospace",fontSize:12,resize:"vertical"}} />
+              <button type="button" disabled={loading||!localToken.trim()} onClick={signInLocal} style={{width:"100%",marginTop:9,padding:"11px 14px",borderRadius:8,border:"1px solid #0F766E",background:"#ECFDF5",color:"#115E59",fontSize:14,fontWeight:800,cursor:"pointer",opacity:loading||!localToken.trim() ? 0.6 : 1}}>Sign in with local token</button>
             </div>
-
-            <p style={{fontSize:11.5,color:"#9CA3AF",textAlign:"center",lineHeight:1.6}}>
-              🔒 HIPAA-informed · Consent-based · Patent App. 63875629
-            </p>
-          </div>
-        )}
-
-        {/* Step: Demo Experience — post-login role selector */}
-        {!loading&&step==="demo"&&(
-          <div style={{background:"white",borderRadius:"var(--r-lg)",padding:"40px",boxShadow:"0 24px 64px rgba(0,0,0,.28)"}}>
-            <button onClick={()=>setStep("choose")} style={{background:"none",border:"none",cursor:"pointer",fontSize:13,color:"#6B7280",fontFamily:"inherit",marginBottom:20,display:"flex",alignItems:"center",gap:6}}>← Back</button>
-            <h1 style={{fontSize:22,fontWeight:900,color:"#111827",marginBottom:6,textAlign:"center"}}>Demo Experience</h1>
-            <p style={{fontSize:14,color:"#6B7280",textAlign:"center",marginBottom:28,lineHeight:1.6}}>Choose a role to explore the platform.<br/>All data is fictional — this is a prototype demonstration.</p>
-            <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:20}}>
-              {[
-                {icon:"🌱",label:"Youth",sub:"Wellness journal, goals, resources",color:"#00B8A9",bg:"#E8FAF9",user:{...DEMO_USERS[0],role:"Youth"}},
-                {icon:"🏡",label:"Family",sub:"Support requests, consent, referral tracking",color:"#2F3E9E",bg:"#ECEEFF",user:DEMO_USERS[3]},
-                {icon:"🎖️",label:"Veteran",sub:"Benefits, housing, employment, wellness",color:"#7F1D1D",bg:"#FEE2E2",user:{...DEMO_USERS[2],role:"Veteran"}},
-                {icon:"🏫",label:"School",sub:"FERPA-aware referral submission",color:"#92400E",bg:"#FEF3C7",user:{...DEMO_USERS[4],role:"School"}},
-                {icon:"🩺",label:"Provider",sub:"Referral queue, caseload, outcomes",color:"#047857",bg:"#ECFDF5",user:{...DEMO_USERS[5],role:"Provider"}},
-                {icon:"🔗",label:"Admin",sub:"Command center, matching, analytics",color:"#5B21B6",bg:"#F5F3FF",user:{...DEMO_USERS[6],role:"Admin"}},
-              ].map(({icon,label,sub,color,bg,user})=>(
-                <button key={label} onClick={()=>handleDemoLogin(user||DEMO_USERS[0])}
-                  style={{display:"flex",flexDirection:"column",alignItems:"flex-start",gap:6,padding:"16px",borderRadius:"var(--r-sm)",border:`2px solid ${color}25`,background:bg,cursor:"pointer",fontFamily:"inherit",transition:"all .15s",textAlign:"left"}}
-                  onMouseEnter={e=>{e.currentTarget.style.borderColor=color;e.currentTarget.style.transform="translateY(-2px)";}}
-                  onMouseLeave={e=>{e.currentTarget.style.borderColor=`${color}25`;e.currentTarget.style.transform="translateY(0)";}}>
-                  <div style={{fontSize:26}}>{icon}</div>
-                  <div style={{fontSize:14,fontWeight:800,color:"#111827"}}>{label}</div>
-                  <div style={{fontSize:12,color:"#6B7280",lineHeight:1.4}}>{sub}</div>
-                </button>
-              ))}
-            </div>
-            <p style={{fontSize:11.5,color:"#9CA3AF",textAlign:"center"}}>
-              Prototype — all accounts fictional · Patent App. 63875629
-            </p>
-          </div>
-        )}
-
-        {/* Step: Microsoft login form */}
-        {!loading&&step==="microsoft"&&(
-          <div style={{background:"white",borderRadius:"var(--r-lg)",padding:"40px",boxShadow:"0 24px 64px rgba(0,0,0,.3)"}}>
-            <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:24}}>
-              <svg width="28" height="28" viewBox="0 0 21 21"><rect x="1" y="1" width="9" height="9" fill="#F25022"/><rect x="11" y="1" width="9" height="9" fill="#7FBA00"/><rect x="1" y="11" width="9" height="9" fill="#00A4EF"/><rect x="11" y="11" width="9" height="9" fill="#FFB900"/></svg>
-              <div><div style={{fontSize:17,fontWeight:800}}>Microsoft sign-in</div><div style={{fontSize:12,color:"#6B7280"}}>Microsoft Entra ID · EPSE Enterprises</div></div>
-            </div>
-            <label style={{display:"block",fontSize:13.5,fontWeight:700,color:"#374151",marginBottom:6}}>Email, phone, or Skype</label>
-            <input value={email} onChange={e=>{setEmail(e.target.value);setError("");}} placeholder="user@organization.com" onFocus={iFoc} onBlur={iBlr} style={{...iSt,marginBottom:error?8:16}} onKeyDown={e=>e.key==="Enter"&&handleMicrosoftLogin()}/>
-            {error&&<div style={{fontSize:13,color:"#B91C1C",marginBottom:12}}>{error}</div>}
-            <div style={{fontSize:12.5,color:"#6B7280",marginBottom:16,lineHeight:1.6}}>
-              Accepted domains: <strong>@jcs.edu · @jcbh.org · @econnectyouth.org · @*.k12.al.us · @gmail.com · @outlook.com</strong> and most Microsoft 365 accounts.
-            </div>
-            <button onClick={handleMicrosoftLogin} style={{width:"100%",padding:"13px",background:"#0078D4",border:"none",borderRadius:"var(--r-sm)",color:"white",fontSize:15,fontWeight:700,cursor:"pointer",fontFamily:"inherit",marginBottom:12}}>Next</button>
-            <button onClick={()=>setStep("choose")} style={{width:"100%",padding:"10px",background:"none",border:"1.5px solid #E5E7EB",borderRadius:"var(--r-sm)",color:"#374151",fontSize:14,fontWeight:600,cursor:"pointer",fontFamily:"inherit"}}>← Back to sign-in options</button>
-          </div>
-        )}
-
-        {/* Step: Google login form */}
-        {!loading&&step==="google"&&(
-          <div style={{background:"white",borderRadius:"var(--r-lg)",padding:"40px",boxShadow:"0 24px 64px rgba(0,0,0,.3)"}}>
-            <div style={{display:"flex",alignItems:"center",gap:12,marginBottom:24}}>
-              <svg width="28" height="28" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
-              <div><div style={{fontSize:17,fontWeight:800}}>Sign in with Google</div><div style={{fontSize:12,color:"#6B7280"}}>Use your Google or Gmail account</div></div>
-            </div>
-            <label style={{display:"block",fontSize:13.5,fontWeight:700,color:"#374151",marginBottom:6}}>Email or phone</label>
-            <input value={email} onChange={e=>{setEmail(e.target.value);setError("");}} placeholder="you@gmail.com" onFocus={iFoc} onBlur={iBlr} style={{...iSt,marginBottom:error?8:16}} onKeyDown={e=>e.key==="Enter"&&handleGoogleLogin()}/>
-            {error&&<div style={{fontSize:13,color:"#B91C1C",marginBottom:12}}>{error}</div>}
-            <button onClick={handleGoogleLogin} style={{width:"100%",padding:"13px",background:"#DB4437",border:"none",borderRadius:"var(--r-sm)",color:"white",fontSize:15,fontWeight:700,cursor:"pointer",fontFamily:"inherit",marginBottom:12}}>Next</button>
-            <button onClick={()=>setStep("choose")} style={{width:"100%",padding:"10px",background:"none",border:"1.5px solid #E5E7EB",borderRadius:"var(--r-sm)",color:"#374151",fontSize:14,fontWeight:600,cursor:"pointer",fontFamily:"inherit"}}>← Back to sign-in options</button>
-          </div>
-        )}
-
-        <p style={{textAlign:"center",fontSize:12,color:"rgba(255,255,255,.6)",marginTop:20}}>
-          EPSE Enterprises LLC · Resilience & Support Coordination<br/>
-          Patent Application No. 63875629 · All data fictional · EPSE Enterprises LLC
-        </p>
+          )}
+          {loading && <div role="status" style={{marginTop:14,textAlign:"center",fontSize:13,color:"#4B5563"}}>Verifying identity and loading EPSE permissions…</div>}
+          <div style={{marginTop:22,padding:"11px 13px",borderRadius:8,background:"#F8FAFC",color:"#64748B",fontSize:12,lineHeight:1.5}}>Prototype interface · all displayed program records are fictional. API access is separately authorized by EPSE.</div>
+        </div>
       </div>
     </div>
   );
 };
 
-// ── SIDEBAR ───────────────────────────────────────────────
-
-// ══════════════════════════════════════════════════════════
-// ROLE BANNER — shows active workspace at top of every page
-// ══════════════════════════════════════════════════════════
 const ROLE_BANNER_META = {
   Youth:    {icon:"🌱", label:"Youth Dashboard",          sub:"Currently Viewing: Youth Workspace",           color:"#00B8A9", bg:"#E8FAF9", border:"#7BE0D6"},
   Family:   {icon:"🏡", label:"Family Dashboard",         sub:"Currently Viewing: Family & Caregiver Workspace", color:"#2F3E9E", bg:"#ECEEFF", border:"#A5B4FC"},
@@ -1108,13 +920,8 @@ const Sidebar=({page,nav,role,dark,setDark,collapsed,setCollapsed,onSearch,curre
     ],
   };
   // Normalize role key — Family maps to Family, etc.
-  const navRole = role === "Family" ? "Family"
-    : role === "Veteran" ? "Veteran"
-    : role === "School" ? "School"
-    : role === "Provider" ? "Provider"
-    : role === "Admin" ? "Admin"
-    : "Youth";
-  const secs = NAV_BY_ROLE[navRole] || NAV_BY_ROLE.Youth;
+  const navRole = ["Family","Veteran","School","Provider","Admin","Youth"].includes(role) ? role : null;
+  const secs = NAV_BY_ROLE[navRole] || [{label:"Main",items:[{id:"home",e:"🏠",label:"Home"}]}];
   return(
     <aside className="sidebar-desktop" style={{width:collapsed?"60px":"var(--sb-w)",flexShrink:0,background:"var(--sb)",borderRight:"1.5px solid var(--sb-bdr)",display:"flex",flexDirection:"column",height:"100vh",overflow:"hidden",transition:"width .22s ease"}}>
       <div style={{padding:"20px 20px 16px",borderBottom:"1px solid var(--sb-bdr)"}}>
@@ -1183,69 +990,38 @@ const Sidebar=({page,nav,role,dark,setDark,collapsed,setCollapsed,onSearch,curre
   );
 };
 
-const RoleBar=({role,setRole,nav,onNotif,lang,setLang,simpleMode,setSimpleMode,signedIn,currentUser})=>{
-  const roles=[{r:"Youth",e:"🌱",page:"youth"},{r:"Family",e:"🏡",page:"family"},{r:"Veteran",e:"🎖️",page:"veteran"},{r:"School",e:"🏫",page:"school"},{r:"Provider",e:"🩺",page:"provider"},{r:"Admin",e:"🔗",page:"coordinator"}];
-  const[showDemoSwitch,setShowDemoSwitch]=useState(false);
-  // After real sign-in, derive role info from currentUser
-  const signedInRole=currentUser?.role==="Parent"?"Family":(currentUser?.role||null);
-  const signedInPop=currentUser?.population;
-  const popMeta=signedInPop?POPULATION_META[signedInPop]:null;
+const RoleBar=({role,setRole,nav,onNotif,lang,setLang,simpleMode,setSimpleMode,currentUser})=>{
+  const [organizationError,setOrganizationError]=useState("");
+  const organizations=currentUser?.organizations||[];
+  const roles=currentUser?.uiRoles||[];
+  const roleMeta={Youth:"🌱",Family:"🏡",Provider:"🩺",Admin:"🔗",Adult:"👤","Organization staff":"🏢","Peer support":"🤝"};
+  const rolePages={Youth:"youth",Family:"family",Provider:"provider",Admin:"coordinator"};
   return(
-    <div style={{background:"var(--card)",borderBottom:"1px solid var(--bdr)",padding:"9px 26px",display:"flex",alignItems:"center",gap:12,flexShrink:0,flexWrap:"wrap"}}>
-      {signedIn&&signedInRole&&!showDemoSwitch?(
-        // ── Signed-in: show current role + population, hide role switcher ──
-        <div style={{display:"flex",alignItems:"center",gap:10}}>
-          <div style={{display:"inline-flex",alignItems:"center",gap:6,padding:"5px 13px",borderRadius:99,background:"var(--teal)",color:"white",fontSize:13,fontWeight:800}}>
-            {roles.find(r=>r.r===signedInRole)?.e||"👤"} {signedInRole}
-          </div>
-          {popMeta&&<div style={{display:"inline-flex",alignItems:"center",gap:5,padding:"5px 12px",borderRadius:99,background:popMeta.bg,color:popMeta.color,border:`1.5px solid ${popMeta.border}`,fontSize:12.5,fontWeight:800}}>{popMeta.icon} {popMeta.label}</div>}
-          {currentUser?.veteran&&<Badge v="red" xs>🎖️ Veteran</Badge>}
-          <button onClick={()=>setShowDemoSwitch(true)} style={{background:"none",border:"1px dashed var(--bdr)",borderRadius:99,padding:"4px 10px",cursor:"pointer",fontSize:11.5,color:"var(--tx5)",fontFamily:"inherit"}}>Demo: switch role</button>
-        </div>
-      ):(
-        // ── Demo mode: full role switcher visible ──
-        <div style={{display:"flex",alignItems:"center",gap:10,flexWrap:"wrap"}}>
-          <span style={{fontSize:12,fontWeight:700,color:"var(--tx5)",whiteSpace:"nowrap"}}>Viewing as:</span>
-          <div style={{display:"flex",gap:7,flexWrap:"wrap"}}>
-            {roles.map(({r,e,page})=>(
-              <button key={r} onClick={()=>{setRole(r);nav(page);setShowDemoSwitch(false);}} aria-pressed={role===r} style={{display:"inline-flex",alignItems:"center",gap:5,padding:"5px 14px",borderRadius:99,fontSize:13,fontWeight:700,fontFamily:"inherit",cursor:"pointer",transition:"all .14s",border:"1.5px solid",borderColor:role===r?"var(--teal)":"var(--bdr)",background:role===r?"var(--teal)":"var(--card)",color:role===r?"white":"var(--tx2)",boxShadow:role===r?"0 2px 8px rgba(12,122,106,.28)":"none",minHeight:36}}>
-                {e} {r}
-              </button>
-            ))}
-          </div>
-          {signedIn&&<button onClick={()=>setShowDemoSwitch(false)} style={{background:"none",border:"1px solid var(--bdr)",borderRadius:99,padding:"4px 10px",cursor:"pointer",fontSize:11.5,color:"var(--tx5)",fontFamily:"inherit"}}>✕ Close</button>}
-        </div>
-      )}
-      <div style={{marginLeft:"auto",display:"flex",alignItems:"center",gap:10}}>
-        <div style={{display:"flex",alignItems:"center",gap:6}}>
-          <div style={{width:7,height:7,borderRadius:"50%",background:"var(--green)"}}/>
-          <span style={{fontSize:12,color:"var(--tx4)",fontWeight:500}}>Prototype · All data fictional</span>
-        </div>
-        {/* Rec 14: Language toggle */}
-        <button onClick={()=>setLang(l=>l==="en"?"es":"en")} title="Toggle Spanish / English" style={{background:lang==="es"?"#DBEAFE":"var(--bg2)",border:`1px solid ${lang==="es"?"#93C5FD":"var(--bdr)"}`,borderRadius:"var(--r-sm)",padding:"5px 10px",cursor:"pointer",fontSize:12.5,fontWeight:700,color:lang==="es"?"#1D4ED8":"var(--tx4)",fontFamily:"inherit",minHeight:34,transition:"all .15s"}}>
-          🌐 {lang==="en"?"Español":"English"}
+    <div style={{background:"var(--card)",borderBottom:"1px solid var(--bdr)",padding:"9px 26px",display:"flex",alignItems:"center",gap:10,flexShrink:0,flexWrap:"wrap"}}>
+      <span style={{fontSize:12,fontWeight:800,color:"var(--tx4)"}}>EPSE roles:</span>
+      {roles.length ? roles.map(r=>(
+        <button key={r} type="button" onClick={()=>{setRole(r);nav(rolePages[r]||"home");}} aria-pressed={role===r} style={{display:"inline-flex",alignItems:"center",gap:5,padding:"5px 12px",borderRadius:99,fontSize:12.5,fontWeight:800,fontFamily:"inherit",cursor:"pointer",border:"1.5px solid",borderColor:role===r?"var(--teal)":"var(--bdr)",background:role===r?"var(--teal)":"var(--card)",color:role===r?"white":"var(--tx3)",minHeight:34}}>
+          {roleMeta[r]||"👤"} {r}
         </button>
-        {/* Rec 15: Low-literacy reading mode */}
-        <button onClick={()=>setSimpleMode(s=>!s)} title="Toggle simple reading mode" style={{background:simpleMode?"#FEF3C7":"var(--bg2)",border:`1px solid ${simpleMode?"#FCD34D":"var(--bdr)"}`,borderRadius:"var(--r-sm)",padding:"5px 10px",cursor:"pointer",fontSize:12.5,fontWeight:700,color:simpleMode?"#92400E":"var(--tx4)",fontFamily:"inherit",minHeight:34,transition:"all .15s"}}>
-          📖 {simpleMode?"Standard":"Simple"}
-        </button>
-        {/* Print button */}
-        <button onClick={()=>window.print()} title="Print this page" style={{background:"var(--bg2)",border:"1px solid var(--bdr)",borderRadius:"var(--r-sm)",padding:"6px 12px",cursor:"pointer",fontSize:12.5,fontWeight:600,color:"var(--tx4)",fontFamily:"inherit",display:"flex",alignItems:"center",gap:5,minHeight:36,transition:"all .15s"}} onMouseEnter={e=>{e.currentTarget.style.borderColor="var(--teal)";e.currentTarget.style.color="var(--teal)";}} onMouseLeave={e=>{e.currentTarget.style.borderColor="var(--bdr)";e.currentTarget.style.color="var(--tx4)";}}>
-          🖨️ Print
-        </button>
-        {/* Notifications bell */}
-        <button onClick={onNotif} title="Notifications" style={{position:"relative",background:"var(--bg2)",border:"1px solid var(--bdr)",borderRadius:"var(--r-sm)",padding:"6px 12px",cursor:"pointer",fontSize:15,fontFamily:"inherit",minHeight:36,transition:"all .15s"}} onMouseEnter={e=>{e.currentTarget.style.borderColor="var(--teal)";}} onMouseLeave={e=>{e.currentTarget.style.borderColor="var(--bdr)";}}>
-          🔔
-          <span style={{position:"absolute",top:-4,right:-4,width:18,height:18,borderRadius:"50%",background:"#B91C1C",color:"white",fontSize:10,fontWeight:900,display:"flex",alignItems:"center",justifyContent:"center",border:"2px solid var(--card)"}}>4</span>
-        </button>
+      )) : <span style={{fontSize:12,color:"var(--tx5)"}}>No role assigned</span>}
+      <div style={{marginLeft:"auto",display:"flex",alignItems:"center",gap:8,flexWrap:"wrap"}}>
+        {organizations.length>0 && <label style={{display:"flex",alignItems:"center",gap:6,fontSize:12,color:"var(--tx4)",fontWeight:700}}>Organization
+          <select aria-label="Active organization" value={currentUser?.organizationId||""} onChange={e=>{setOrganizationError("");window.EPSEAuth?.setOrganizationContext(e.target.value).catch(err=>setOrganizationError(err instanceof Error?err.message:"Could not change organization."));}} style={{maxWidth:230,padding:"6px 8px",border:"1px solid var(--bdr)",borderRadius:8,background:"var(--card)",color:"var(--tx2)",fontFamily:"inherit"}}>
+            <option value="">No organization selected</option>
+            {organizations.map(o=><option key={o.id} value={o.id}>{o.name}</option>)}
+          </select>
+        </label>}
+        {organizationError&&<span role="alert" style={{fontSize:11,color:"#991B1B"}}>{organizationError}</span>}
+        <span style={{fontSize:11.5,color:"var(--tx5)",fontWeight:600}}>Prototype · all data fictional</span>
+        <button onClick={()=>setLang(l=>l==="en"?"es":"en")} title="Toggle Spanish / English" style={{background:lang==="es"?"#DBEAFE":"var(--bg2)",border:"1px solid var(--bdr)",borderRadius:"var(--r-sm)",padding:"5px 10px",cursor:"pointer",fontSize:12.5,fontWeight:700,color:"var(--tx4)",fontFamily:"inherit",minHeight:34}}>🌐 {lang==="en"?"Español":"English"}</button>
+        <button onClick={()=>setSimpleMode(v=>!v)} title="Toggle simple reading mode" style={{background:simpleMode?"#FEF3C7":"var(--bg2)",border:"1px solid var(--bdr)",borderRadius:"var(--r-sm)",padding:"5px 10px",cursor:"pointer",fontSize:12.5,fontWeight:700,color:"var(--tx4)",fontFamily:"inherit",minHeight:34}}>📖 {simpleMode?"Standard":"Simple"}</button>
+        <button onClick={onNotif} title="Notifications" style={{background:"var(--bg2)",border:"1px solid var(--bdr)",borderRadius:"var(--r-sm)",padding:"5px 10px",cursor:"pointer",fontSize:12.5,fontWeight:700,color:"var(--tx4)",fontFamily:"inherit",minHeight:34}}>🔔</button>
+        <button onClick={()=>window.print()} title="Print this page" style={{background:"var(--bg2)",border:"1px solid var(--bdr)",borderRadius:"var(--r-sm)",padding:"5px 10px",cursor:"pointer",fontSize:12.5,fontWeight:700,color:"var(--tx4)",fontFamily:"inherit",minHeight:34}}>🖨️ Print</button>
       </div>
     </div>
   );
 };
 
-// ══════════════════════════════════════════════════════════
-// A — YOUTH DASHBOARD (teen-friendly, bright, encouraging)
-// ══════════════════════════════════════════════════════════
 const YouthDash=({nav,currentUser})=>{
   // Dynamic identity from signed-in user
   const firstName=currentUser?.name?.split(" ")[0]||"there";
@@ -5082,6 +4858,14 @@ function App(){
   const mainRef=useRef(null);
 
   useEffect(()=>{
+    const authenticated=e=>handleSignIn(e.detail||{});
+    window.addEventListener("epse:authenticated",authenticated);
+    const restored=window.EPSEAuth?.getCurrentProfile?.();
+    if(restored) authenticated({detail:restored});
+    return()=>window.removeEventListener("epse:authenticated",authenticated);
+  },[]);
+
+  useEffect(()=>{
     if(dark){document.body.classList.add("dark");}else{document.body.classList.remove("dark");}
   },[dark]);
 
@@ -5096,26 +4880,16 @@ function App(){
 
   const nav=p=>{setPage(p);if(mainRef.current)mainRef.current.scrollTop=0;};
 
-  const handleSignIn=(user)=>{
-    // Normalize role first
-    const roleMap={Youth:"Youth",Parent:"Family",Family:"Family",Veteran:"Veteran",School:"School",Provider:"Provider",Admin:"Admin"};
-    const mappedRole=roleMap[user.role]||"Youth";
-    // Calculate population from DOB before setting state
-    if(user.dob){
-      const age=calcAge(user.dob);
-      if(age!==null){
-        const pop=getEffectivePop(age,user.veteran||false);
-        user.population=pop;
-        user.calculatedAge=age;
-      }
-    }
-    // Determine destination page
-    const pageMap={Youth:"youth",Family:"family",Veteran:"veteran",School:"school",Provider:"provider",Admin:"coordinator"};
-    const dest=pageMap[mappedRole]||"home";
-    // Set all state in one synchronous batch — no setTimeout needed
-    setCurrentUser(user);
-    setRole(mappedRole);
-    setPage(dest);
+  const handleSignIn=({profile,account,organizations=[]})=>{
+    const uiRoleMap={youth:"Youth",caregiver:"Family",provider:"Provider",org_admin:"Admin",super_admin:"Admin",adult:"Adult",organization_staff:"Organization staff",peer_support:"Peer support"};
+    const uiRoles=[...new Set((profile?.roles||[]).map(r=>uiRoleMap[r]).filter(Boolean))];
+    const priority=["Admin","Provider","Youth","Family","Adult","Organization staff","Peer support"];
+    const activeRole=priority.find(r=>uiRoles.includes(r))||"Account";
+    const current={id:profile.user_id,name:account?.name||"EPSE member",email:account?.username||"",roles:profile.roles,permissions:profile.permissions,organizationId:profile.organization_id,organizations,org:organizations.find(o=>o.id===profile.organization_id)?.name||"",features:profile.features,uiRoles,role:activeRole,avatar:(account?.name||"E").slice(0,1).toUpperCase(),color:"#0C7A6A",bg:"#EDFAF6",provider:"entra"};
+    const pageMap={Youth:"youth",Family:"family",Provider:"provider",Admin:"coordinator"};
+    setCurrentUser(current);
+    setRole(activeRole);
+    setPage(pageMap[activeRole]||"home");
     setSignedIn(true);
     setDisclaimerAccepted(true);
     setShowOnboarding(false);
@@ -5126,9 +4900,10 @@ function App(){
     setCurrentUser(null);
     setDisclaimerAccepted(false);
     setPage("home");
+    window.EPSEAuth?.signOut().catch(e=>console.error("Sign-out failed",e));
   };
-  const roleDefaults={Youth:"youth",Family:"family",Parent:"family",Veteran:"veteran",School:"school",Provider:"provider",Admin:"coordinator"};
-  const setRoleNav=r=>{setRole(r);setShowOnboarding(false);nav(roleDefaults[r]||"home");};
+  const roleDefaults={Youth:"youth",Family:"family",Provider:"provider",Admin:"coordinator"};
+  const setRoleNav=r=>{if(!currentUser?.uiRoles?.includes(r))return;setRole(r);setShowOnboarding(false);nav(roleDefaults[r]||"home");};
 
   const routes={
     home:<Home nav={nav} setRole={setRoleNav}/>,
@@ -5167,7 +4942,7 @@ function App(){
   return(
     <>
       {!signedIn&&(
-        <SignInPage onSignIn={handleSignIn}/>
+        <SignInPage/>
       )}
       {signedIn&&!disclaimerAccepted&&(
         <DisclaimerModal onAccept={()=>setDisclaimerAccepted(true)}/>
@@ -5197,45 +4972,7 @@ function App(){
             </div>
           )}
           <main className="main-area" ref={mainRef} id="main-content" style={{flex:1,overflowY:"auto",padding:"28px 32px",background:"var(--bg)"}} tabIndex={-1} aria-label="Page content">
-            {/* Route guard — synchronous, no flash */}
-            {(()=>{
-              // Pages restricted to specific roles
-              const ROLE_GUARDS = {
-                youth:         ["Youth"],
-                journal:       ["Youth","Veteran","Family"],
-                mood:          ["Youth","Veteran","Family"],
-                family:        ["Family"],
-                veteran:       ["Veteran"],
-                provider:      ["Provider"],
-                coordinator:   ["Admin"],
-                cssrs:         ["Provider","Admin"],
-                trauma:        ["Provider","Admin"],
-                notes:         ["Provider","Admin"],
-                treatment:     ["Provider","Admin"],
-                screening:     ["Provider","Admin"],
-                school:        ["School","Admin"],
-                quick_referral:["School","Admin"],
-                school_dash:   ["School","Admin"],
-                analytics:     ["Admin","Provider"],
-                impact:        ["Admin"],
-                intake:        ["Admin","Provider"],
-                calendar:      ["Provider","Admin"],
-                ehr:           ["Provider","Admin"],
-              };
-              const HOME_BY_ROLE = {
-                Youth:"youth", Family:"family", Veteran:"veteran",
-                School:"school", Provider:"provider", Admin:"coordinator",
-              };
-              const allowed = ROLE_GUARDS[page];
-              const accessOk = !allowed || allowed.includes(role);
-              // Synchronously determine what to render
-              const renderPage = accessOk ? page : (HOME_BY_ROLE[role]||"home");
-              // If mismatch, also update state so URL/breadcrumb stay in sync
-              if(!accessOk && renderPage !== page){
-                requestAnimationFrame(()=>setPage(renderPage));
-              }
-              return routes[renderPage]||routes.home;
-            })()}
+            {routes[page] || routes.home}
           </main>
         </div>
       </div>}
@@ -5246,5 +4983,6 @@ function App(){
 const root=ReactDOM.createRoot(document.getElementById("root"));
 root.render(<App/>);
 </script>
+<script type="module" src="/src/entra-auth.js"></script>
 </body>
 </html>
