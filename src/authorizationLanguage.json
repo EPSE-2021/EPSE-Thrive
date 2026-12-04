@@ -1,0 +1,240 @@
+{
+  "version": "0.1-DRAFT",
+  "approved_by_counsel": false,
+  "approved_by_clinical": false,
+  "clauses": {
+    "authorization": "I authorize the named person or organization to use or disclose only the information identified in this form, to the named recipient, for the stated purpose and period. Permission in one direction does not authorize information exchange in the other direction unless both are expressly selected.",
+    "voluntary": "Signing is voluntary. Treatment, payment, health-plan enrollment or eligibility for benefits will not be conditioned on this authorization except where applicable law permits a specifically described condition. Any permitted condition and the consequences of declining must be explained before signing.",
+    "revocation": "I may revoke this authorization in writing using the Consent & Privacy withdrawal process or by contacting the organization identified in the form. Revocation applies to future authorized activity and does not undo actions already taken in reliance on this authorization. Any applicable insurance-related exception must be stated in the completed form. I may obtain a copy of the signed authorization.",
+    "redisclosure": "A recipient may redisclose information, and some information may no longer be protected by HIPAA after disclosure. Other laws, including applicable substance-use-record and state privacy protections, may continue to restrict use and redisclosure.",
+    "representative": "If I sign as a representative, my identity, relationship and legal authority must be verified for the specific person, service and information involved. Being listed as a contact does not establish authority or record access.",
+    "assent": "My voice matters. I can ask questions, indicate agreement or disagreement, and change my sharing preferences. My assent is recorded separately from any required guardian consent and is not a substitute for it.",
+    "ferpa": "For education records governed by FERPA, this authorization identifies the specific records, the purpose and the recipient or class of recipients. It must be signed and dated by the parent or eligible student who has authority for these records.",
+    "part2": "When records are subject to 42 CFR Part 2, apply the approved Part 2 consent module and required disclosure notice. Do not infer authorization for legal proceedings from a general care-coordination authorization. Select the permitted purpose and recipient designation, and preserve applicable restrictions.",
+    "coppa": "When verifiable parental consent is required, provide the parent with the direct notice describing collection, use, disclosure, operator contacts and parental rights before obtaining verified consent. Treat third-party disclosure choices separately where required. A child cannot verify or sign for a parent.",
+    "psychotherapy": "Psychotherapy notes are excluded from this general authorization. Where their disclosure requires authorization, use a separate, specifically approved psychotherapy-notes authorization; a general clinical-records selection does not include them.",
+    "research": "Research participation and identifiable research disclosure require their applicable, separately reviewed consent or authorization. Declining optional research does not authorize withholding unrelated services.",
+    "state": "Applicable state, territorial, tribal and federal-program rules are evaluated for the person, service, record category and transaction. State-specific notices, age/authority rules and restrictions supplement this form; an unconfigured jurisdiction does not default to permission."
+  },
+  "fields": [
+    "individual identity",
+    "disclosing persons or organizations",
+    "recipients",
+    "record categories and date range",
+    "purpose",
+    "direction",
+    "effective date",
+    "expiration date or event",
+    "restrictions",
+    "jurisdiction and service class",
+    "signer capacity and authority",
+    "signature and signing date",
+    "policy version and decision snapshot"
+  ],
+  "jurisdictions": {
+    "AL": {
+      "approved": false,
+      "operational": false
+    },
+    "AK": {
+      "approved": false,
+      "operational": false
+    },
+    "AZ": {
+      "approved": false,
+      "operational": false
+    },
+    "AR": {
+      "approved": false,
+      "operational": false
+    },
+    "CA": {
+      "approved": false,
+      "operational": false
+    },
+    "CO": {
+      "approved": false,
+      "operational": false
+    },
+    "CT": {
+      "approved": false,
+      "operational": false
+    },
+    "DE": {
+      "approved": false,
+      "operational": false
+    },
+    "FL": {
+      "approved": false,
+      "operational": false
+    },
+    "GA": {
+      "approved": false,
+      "operational": false
+    },
+    "HI": {
+      "approved": false,
+      "operational": false
+    },
+    "ID": {
+      "approved": false,
+      "operational": false
+    },
+    "IL": {
+      "approved": false,
+      "operational": false
+    },
+    "IN": {
+      "approved": false,
+      "operational": false
+    },
+    "IA": {
+      "approved": false,
+      "operational": false
+    },
+    "KS": {
+      "approved": false,
+      "operational": false
+    },
+    "KY": {
+      "approved": false,
+      "operational": false
+    },
+    "LA": {
+      "approved": false,
+      "operational": false
+    },
+    "ME": {
+      "approved": false,
+      "operational": false
+    },
+    "MD": {
+      "approved": false,
+      "operational": false
+    },
+    "MA": {
+      "approved": false,
+      "operational": false
+    },
+    "MI": {
+      "approved": false,
+      "operational": false
+    },
+    "MN": {
+      "approved": false,
+      "operational": false
+    },
+    "MS": {
+      "approved": false,
+      "operational": false
+    },
+    "MO": {
+      "approved": false,
+      "operational": false
+    },
+    "MT": {
+      "approved": false,
+      "operational": false
+    },
+    "NE": {
+      "approved": false,
+      "operational": false
+    },
+    "NV": {
+      "approved": false,
+      "operational": false
+    },
+    "NH": {
+      "approved": false,
+      "operational": false
+    },
+    "NJ": {
+      "approved": false,
+      "operational": false
+    },
+    "NM": {
+      "approved": false,
+      "operational": false
+    },
+    "NY": {
+      "approved": false,
+      "operational": false
+    },
+    "NC": {
+      "approved": false,
+      "operational": false
+    },
+    "ND": {
+      "approved": false,
+      "operational": false
+    },
+    "OH": {
+      "approved": false,
+      "operational": false
+    },
+    "OK": {
+      "approved": false,
+      "operational": false
+    },
+    "OR": {
+      "approved": false,
+      "operational": false
+    },
+    "PA": {
+      "approved": false,
+      "operational": false
+    },
+    "RI": {
+      "approved": false,
+      "operational": false
+    },
+    "SC": {
+      "approved": false,
+      "operational": false
+    },
+    "SD": {
+      "approved": false,
+      "operational": false
+    },
+    "TN": {
+      "approved": false,
+      "operational": false
+    },
+    "TX": {
+      "approved": false,
+      "operational": false
+    },
+    "UT": {
+      "approved": false,
+      "operational": false
+    },
+    "VT": {
+      "approved": false,
+      "operational": false
+    },
+    "VA": {
+      "approved": false,
+      "operational": false
+    },
+    "WA": {
+      "approved": false,
+      "operational": false
+    },
+    "WV": {
+      "approved": false,
+      "operational": false
+    },
+    "WI": {
+      "approved": false,
+      "operational": false
+    },
+    "WY": {
+      "approved": false,
+      "operational": false
+    },
+    "DC": {
+      "approved": false,
+      "operational": false
+    }
+  }
+}
