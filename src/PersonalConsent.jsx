@@ -1,106 +1,56 @@
-import React, {useEffect, useState} from "react";
+import ChildConsentPrivacy from './ChildConsentPrivacy.jsx';
+import {consentAge,consentView} from './consentRouting.js';
+import ConsentReviewSign from './ConsentReviewSign.jsx';
+import ConsentWorkflowStatus from './ConsentWorkflowStatus.jsx';
+import AuthorizationDraftPicker from './AuthorizationDraftPicker.jsx';
+import AuthorizationDraftForm from './AuthorizationDraftForm.jsx';
+import ConsentReviews from './ConsentReviews.jsx';
+import SignedConsentHistory from './SignedConsentHistory.jsx';
+import GuardianConnections from './GuardianConnections.jsx';
+import authorizationLanguage from './authorizationLanguage.json';
+import './ConsentPrivacy.css';
+import AuthorizationPreview from './AuthorizationPreview.jsx';
+import GuardianSigning from './GuardianSigning.jsx';
+import SharingRequests from './SharingRequests.jsx';
+import React,{useEffect,useState,useRef} from 'react';
+const defaults={journaling:false,assessment:false,data_sharing:false,research:false,assent:'not_recorded'};
+const choiceScopes={journaling:'Journal and check-ins',assessment:'Screening and assessment records',data_sharing:'Care-team and external record sharing',research:'Research participation'};
+const scopes={account:'Personal app consent',journaling:'My journal and check-ins',activities:'My wellness activities',assessment:'Clinical assessments',data_sharing:'Care-team and external record sharing',research:'Research participation'};
+export default function PersonalConsent({request,nav,path='client',onReauthenticate}){
+ const [profile,setProfile]=useState(null),[consent,setConsent]=useState(null),[choices,setChoices]=useState(defaults),[history,setHistory]=useState([]),[ready,setReady]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[signing,setSigning]=useState(null),[documentId,setDocumentId]=useState(''),[signerName,setSignerName]=useState({first_name:'',last_name:''}),[signatureScope,setSignatureScope]=useState('account'),[jurisdiction,setJurisdiction]=useState(''),[confirmed,setConfirmed]=useState(false),[personalForms,setPersonalForms]=useState([]),[previewOnly,setPreviewOnly]=useState(true),[previewAudience,setPreviewAudience]=useState('');
+ const pendingSignature=useRef(null);
+ const [authorizationId,setAuthorizationId]=useState('');
+ const [signatureRevision,setSignatureRevision]=useState(0);
+ const load=async(isActive=()=>true)=>{setError('');const [formsResult,profileResult,consentResult,preferencesResult,readinessResult]=await Promise.allSettled([request('me/consent/personal-forms'),request('me/profile'),request('me/consent'),request('me/consent/preferences'),request('me/consent/signing-readiness')]);if(formsResult.status!=='fulfilled')throw formsResult.reason;if(!isActive())return;const forms=Array.isArray(formsResult.value?.forms)?formsResult.value.forms:[];const p=profileResult.status==='fulfilled'?profileResult.value:null;const c=consentResult.status==='fulfilled'?consentResult.value:null;const h=preferencesResult.status==='fulfilled'?preferencesResult.value:null;const readiness=readinessResult.status==='fulfilled'?readinessResult.value:{};setPersonalForms(forms);setPreviewOnly([profileResult,consentResult,preferencesResult,readinessResult].some(result=>result.status!=='fulfilled'));setProfile(p);setConsent(c);setChoices(h?.preferences||defaults);setHistory(h?.history||[]);setSigning({...readiness,documents:forms,signing_enabled:false,profile_registered:false,storage:{...(readiness.storage||{}),signature_evidence:false}});setPreviewAudience(current=>current||readiness.registration_audience||'');setReady(true);setNotice('Personal-use form content loaded. This is a read-only preview; signature and grant workflows are not connected here.');};
+ useEffect(()=>{let live=true;load(()=>live).catch(e=>{if(live){setError(e.message||'Your personal-use forms could not be loaded.');setReady(true);}});return()=>{live=false;};},[request]);
+ useEffect(()=>{if(profile?.registration_jurisdiction&&!jurisdiction)setJurisdiction(profile.registration_jurisdiction);},[profile?.registration_jurisdiction]);
+ const age=consentAge(profile?.birth_date);
+ const minor=age!==null&&age<18,staff=['staff','organization'].includes(path);
+ const save=async()=>{setBusy(true);setError('');setNotice('');try{await request('me/consent/preferences',{method:'PUT',body:{...choices,assent:minor?choices.assent:'not_recorded'}});await load();setNotice('Your choices are saved. They are separate from signed consent and permission to share records.');}catch(e){setError(e.message);}finally{setBusy(false);}};
+ const clearChoices=async()=>{setBusy(true);setError('');try{await request('me/consent/preferences',{method:'PUT',body:defaults});await load();setNotice('Sharing choices removed. History is retained. Existing signed permissions must be withdrawn separately below.');}catch(e){setError(e.message);}finally{setBusy(false);}};
+ const withdraw=async id=>{setBusy(true);setError('');try{await request('me/consent/'+id+'/withdraw',{method:'POST'});await load();setNotice('Consent withdrawn.');}catch(e){setError(e.message);}finally{setBusy(false);}};
+ const sign=async()=>{if(signing?.signing_enabled!==true){setError('Signature recording is not enabled in this build. Your form has not been signed.');return;}setBusy(true);setError('');try{const personal=['account','journaling','activities'].includes(signatureScope);const details={notice_id:documentId,scope:signatureScope,jurisdiction,signer_first_name:signerName.first_name.trim(),signer_last_name:signerName.last_name.trim(),confirmed:true,...(personal?{service_class:'personal_app'}:{authorization_draft_id:signatureScope==='data_sharing'?(authorizationId||null):null})};const fingerprint=JSON.stringify(details);if(pendingSignature.current?.fingerprint!==fingerprint)pendingSignature.current={fingerprint,payload:{...details,client_key:crypto.randomUUID()}};const result=await request(personal?'me/consent/personal-signatures':'me/consent/signatures',{method:'POST',body:pendingSignature.current.payload});pendingSignature.current=null;setNotice(result.status==='completed'?'Your personal consent is complete and saved. You can reopen, print or withdraw it below. No independent review is required.':'Signature recorded for this clinical or sharing consent. Its separate requirements have not activated sharing.');setConfirmed(false);setSignatureRevision(n=>n+1);}catch(e){setError(e.message);}finally{setBusy(false);}};
 
-const purposeLabels = {
-  account: "My app account",
-  journaling: "My journal and check-ins",
-  activities: "My wellness activities",
-};
+ const audience=staff?'provider':minor?'youth':(profile?.birth_date?'adult':(previewAudience||'adult'));
+ const availableDocuments=(signing?.documents||[]).filter(d=>d.audience===audience&&d.scopes?.includes(signatureScope));
+ const selected=availableDocuments.find(d=>d.id===documentId);
+ const download=async()=>{try{const signatures=await request('me/consent/signatures');const blob=new Blob([JSON.stringify({exported_at:new Date().toISOString(),preferences:choices,preference_history:history,consent_history:consent?.history||[],signatures},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob);const anchor=document.createElement('a');anchor.href=url;anchor.download='my-consent-history.json';anchor.click();URL.revokeObjectURL(url);}catch(e){setError(e.message||'Consent history could not be downloaded.');}};
 
-export default function PersonalConsent({request}) {
-  const [forms, setForms] = useState([]);
-  const [audience, setAudience] = useState("");
-  const [scope, setScope] = useState("account");
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  const load = async () => {
-    setLoading(true);
-    setError("");
-    try {
-      const result = await request("me/consent/personal-forms");
-      const available = Array.isArray(result?.forms) ? result.forms : [];
-      setForms(available);
-      setAudience(current => current || available[0]?.audience || "");
-    } catch (err) {
-      setError(err?.message || "The personal-use forms could not be loaded.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    let active = true;
-    setLoading(true);
-    request("me/consent/personal-forms")
-      .then(result => {
-        if (!active) return;
-        const available = Array.isArray(result?.forms) ? result.forms : [];
-        setForms(available);
-        setAudience(current => current || available[0]?.audience || "");
-        setError("");
-      })
-      .catch(err => {
-        if (active) setError(err?.message || "The personal-use forms could not be loaded.");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => { active = false; };
-  }, [request]);
-
-  const form = forms.find(item => item.audience === audience);
-  const scopes = (form?.scopes || []).filter(item => purposeLabels[item]);
-
-  return <section aria-labelledby="personal-consent-title" style={{
-    background: "#fff", color: "#182230", padding: 24, borderRadius: 16,
-    width: "min(760px, 100%)", boxSizing: "border-box", marginTop: 20,
-    boxShadow: "0 12px 32px rgba(16,24,40,.14)", textAlign: "left"
-  }}>
-    <p style={{color: "#3448A5", fontWeight: 700, letterSpacing: ".08em", marginBottom: 8}}>
-      YOUR INFORMATION · YOUR CHOICES
-    </p>
-    <h2 id="personal-consent-title" style={{marginTop: 0}}>Consent &amp; Privacy Center</h2>
-    <p>Review the November 6 personal-use form. Clinical care, assessments, research, and record sharing require separate authorization.</p>
-
-    {error && <p role="alert" style={{color: "#9B1C1C"}}>{error}</p>}
-    {loading && <p role="status">Loading approved personal-use forms…</p>}
-
-    {!loading && forms.length > 0 && <>
-      <label style={{display: "block", margin: "18px 0 12px"}}>
-        Form audience
-        <select value={audience} onChange={event => setAudience(event.target.value)}
-          style={{display: "block", width: "100%", padding: 10, marginTop: 6}}>
-          {forms.map(item => <option key={item.id} value={item.audience}>
-            {item.audience === "youth" ? "Youth form" : "Adult form"}
-          </option>)}
-        </select>
-      </label>
-      <label style={{display: "block", margin: "12px 0 18px"}}>
-        Personal-use purpose to review
-        <select value={scope} onChange={event => setScope(event.target.value)}
-          style={{display: "block", width: "100%", padding: 10, marginTop: 6}}>
-          {scopes.map(item => <option key={item} value={item}>{purposeLabels[item]}</option>)}
-        </select>
-      </label>
-
-      {form && <article style={{border: "1px solid #D0D5DD", borderRadius: 12, padding: 18}}>
-        <h3 style={{marginTop: 0}}>{form.title}</h3>
-        <p>Version {form.version} · {purposeLabels[scope]}</p>
-        <div style={{whiteSpace: "pre-wrap", lineHeight: 1.6}}>{form.body}</div>
-        <p style={{borderTop: "1px solid #EAECF0", marginTop: 18, paddingTop: 14, fontSize: 14}}>
-          Owner-approved wording dated {form.owner_approval?.approval_date || form.effective_from}.
-          This is not clinical or legal approval.
-        </p>
-      </article>}
-      <p role="note" style={{background: "#F2F4F7", padding: 12, borderRadius: 8, marginTop: 16}}>
-        This page is a read-only form preview. Viewing it does not record consent, create a signature or grant, or authorize clinical care or information sharing. Audience selection is for preview only and does not establish age or eligibility.
-      </p>
-    </>}
-
-    {!loading && !forms.length && !error && <p role="status">No personal-use form versions are available.</p>}
-    <button type="button" onClick={load} disabled={loading}
-      style={{marginTop: 12, padding: "10px 16px", borderRadius: 8, border: 0, background: "#3448A5", color: "white", fontWeight: 600}}>
-      {loading ? "Loading…" : "Refresh forms"}
-    </button>
-  </section>;
+ const personalPurpose=['account','journaling','activities'].includes(signatureScope);
+ const signingPanel=(<ConsentReviewSign request={request} signing={signing} ready={ready} busy={busy} audience={audience} scopes={scopes} scope={signatureScope} onScope={value=>{setSignatureScope(value);setDocumentId('');setAuthorizationId('');setConfirmed(false);}} documentId={documentId} onDocument={value=>{setDocumentId(value);setConfirmed(false);}} jurisdiction={jurisdiction} onJurisdiction={value=>{setJurisdiction(value);setAuthorizationId('');setConfirmed(false);}} authorizationId={authorizationId} onAuthorization={value=>{setAuthorizationId(value);setConfirmed(false);}} signerName={signerName} onName={value=>{setSignerName(value);setConfirmed(false);}} confirmed={confirmed} onConfirmed={setConfirmed} onReauthenticate={onReauthenticate} onSign={sign} onRefresh={()=>load().catch(e=>setError(e.message))}/>);
+ const card={};
+ const previewScopes=[...new Set(personalForms.flatMap(form=>form.scopes||[]))].filter(scope=>['account','journaling','activities'].includes(scope));
+ const previewForm=personalForms.find(form=>form.audience===previewAudience&&form.scopes?.includes(signatureScope));
+ if(previewOnly)return <div className="pg consent-page"><header className="consent-hero"><span className="consent-eyebrow">YOUR INFORMATION · YOUR CHOICES</span><h1>Consent &amp; Privacy Center</h1><p>Review your personal-use form. Clinical care, assessments, research, and record sharing require separate authorization.</p></header>{error&&<p role="alert">{error}</p>}{!ready&&<p role="status">Loading the personal-use forms…</p>}{ready&&<section className="consent-card"><div className="consent-section-label">PERSONAL USE</div><h2>Review a personal-use form</h2><label>Form audience<select value={previewAudience} onChange={event=>setPreviewAudience(event.target.value)}><option value="">Select a form audience</option>{personalForms.map(form=><option key={form.id} value={form.audience}>{form.audience==='youth'?'Youth':'Adult'}</option>)}</select></label><label>Personal-use purpose<select value={signatureScope} onChange={event=>setSignatureScope(event.target.value)}>{previewScopes.map(scope=><option key={scope} value={scope}>{scopes[scope]}</option>)}</select></label>{previewForm?<article><h3>{previewForm.title}</h3><p>Version {previewForm.version} · {scopes[signatureScope]}</p><div style={{whiteSpace:'pre-wrap',lineHeight:1.6}}>{previewForm.body}</div><p>Owner-approved wording dated {previewForm.owner_approval?.approval_date||previewForm.effective_from}. This form has not been marked as legally or clinically approved.</p></article>:<p role="status">Select an audience to view its available form.</p>}</section>}{ready&&<p className="consent-footnote">Read-only preview. Viewing this form does not record consent, create a signature or grant, or authorize clinical care or information sharing. Audience selection is for preview only and does not establish age or eligibility.</p>}</div>;
+ if(consentView(path,age)==='child')return <ChildConsentPrivacy request={request} profile={profile} age={age} ready={ready} choices={choices} setChoices={setChoices} onSave={save} onClear={clearChoices} busy={busy} notice={notice} error={error} signing={signing} onReauthenticate={onReauthenticate} nav={nav}/>;
+ return <div className="pg consent-page"><header className="consent-hero"><span className="consent-eyebrow">YOUR INFORMATION � YOUR CHOICES</span><h1>Consent &amp; Privacy Center</h1><p>Review and complete your personal app consent. Authorizations to share records and clinical consents are separate choices below.</p><nav className="consent-summary" aria-label="Consent workflow steps">{[['consent-prepare','1. Prepare authorization'],['consent-review','2. Review consent'],['consent-sign','3. Review & submit'],['consent-manage','4. Manage consent']].map(([id,label])=><button key={id} type="button" onClick={()=>document.getElementById(id)?.scrollIntoView({behavior:'smooth',block:'start'})}>{label}</button>)}</nav></header>
+ {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
+ {personalPurpose&&signingPanel}
+ <div id="consent-prepare" className="consent-workflow-step"><div className="consent-section-label">01 � PREPARE AUTHORIZATION</div><AuthorizationDraftForm request={request}/>
+{staff&&<section className="consent-card"><h2>Professional access</h2><p>Client permission and approved organizational roles govern professional access. Personal sharing choices do not authorize access to client records.</p></section>}{!staff&&(minor||profile?.guardian_name)&&<section className="consent-card"><h2>Guardian connection</h2><p>{profile?.guardian_name||'No guardian added'}{profile?.guardian_relationship?' � '+profile.guardian_relationship:''}</p><p>Pending relationship verification. Contacts have no automatic record access.</p><button onClick={()=>nav('onboarding')}>Review guardian details</button></section>}{!staff&&minor&&<section className="consent-card"><h2>Your voice - youth assent</h2><p>Your choice is separate from guardian consent. You may decline.</p><label>Your choice<select disabled={!ready||busy} value={choices.assent} onChange={e=>setChoices({...choices,assent:e.target.value})}><option value="not_recorded">Not decided</option><option value="agree">I agree to the selected sharing for review</option><option value="decline">I do not agree</option></select></label></section>}{!staff&&<section className="consent-card"><h2>What would you like to share?</h2><p>Select what you would like reviewed. These choices are not signatures and do not activate sharing.</p>{Object.entries(choiceScopes).map(([key,label])=><label key={key} className="consent-choice"><input type="checkbox" checked={choices[key]} disabled={!ready||busy} onChange={e=>setChoices({...choices,[key]:e.target.checked})}/> {label}</label>)}<button disabled={!ready||busy} onClick={save}>{busy?'Saving.':'Save choices for review'}</button><button className="consent-remove" disabled={!ready||busy||(!Object.keys(choiceScopes).some(k=>choices[k])&&choices.assent==='not_recorded')} onClick={clearChoices}>Remove sharing choices</button><p className="consent-footnote">Remove review choices here. Withdraw existing signed consent in Consent history below.</p></section>}{!staff&&<SharingRequests request={request} nav={nav}/>}<details className="consent-card"><summary>Profile and guardian connections</summary>{!staff&&<GuardianConnections request={request} onReauthenticate={onReauthenticate} profile={profile}/>} {!staff&&(minor||profile?.guardian_name)&&<section className="consent-card"><h2>Guardian verification & signing</h2><p>The guardian must verify their own identity and authority before signing. A youth cannot sign on their behalf.</p><button onClick={()=>nav('onboarding')}>Review guardian contact</button><p>The guardian connects using the code above, then an independent reviewer verifies identity and legal authority. No email or text is sent automatically.</p></section>}</details></div>
+ <section className="consent-card" id="consent-review"><div className="consent-section-label">02 � REVIEW CONSENT</div><h2>Consent Forms and Signatures</h2><p>Read the relevant form after preparing your authorization. Draft language is available for review; signing uses an approved version in the next step.</p><AuthorizationPreview initialKind={minor?'assent':'authorization'}/></section>
+ {!personalPurpose&&signingPanel}
+ <details className="consent-card"><summary>Consent service readiness</summary><ConsentWorkflowStatus request={request}/></details>
+ <div id="consent-manage" className="consent-workflow-step"><h2>Manage consent and permissions</h2><section className="consent-card"><h2>Clinical consent renewal &amp; review</h2>{consent?.history?.filter(g=>g.status==='granted').map(g=><p key={g.id}>{g.scope.replaceAll('_',' ')}: {g.expires_at?'Expires '+new Date(g.expires_at).toLocaleDateString():'No expiry recorded'}</p>)}{!consent?.history?.some(g=>g.status==='granted')&&<p>No active clinical consent to renew.</p>}</section><section className="consent-card"><h2>Clinical and record-sharing permissions</h2><p>These checks are separate from your completed personal app consent.</p>{consent?.decisions?.map(item=><p key={item.scope}><strong>{item.scope.replaceAll('_',' ')}</strong>: {item.allowed?'Allowed by consent rules':'Not authorized'} - {item.reason}</p>)}{ready&&!consent?.profile_linked&&<p>No linked clinical profile. Sharing remains unverified.</p>}</section><section className="consent-card"><div className="consent-section-label">04 � MANAGE YOUR CONSENT</div><h2>Consent history & withdrawal</h2><button disabled={!ready||busy} onClick={download}>Download my consent history</button>{consent?.history?.map(item=><div key={item.id} style={{padding:'12px 0'}}>{item.scope.replaceAll('_',' ')} � {item.status} � {new Date(item.granted_at).toLocaleDateString()}{item.status==='granted'&&item.granted_by==='self'&&<button disabled={busy} onClick={()=>withdraw(item.id)}>Withdraw consent</button>}</div>)}{history.map(event=><p key={event.id}>{new Date(event.created_at).toLocaleString()} - {event.action==='preferences_saved'?'Sharing choices saved for review':'Consent withdrawn'}</p>)}{ready&&!history.length&&!consent?.history?.length&&<p>No clinical consent grants or sharing-preference events recorded. Personal signed consent and its withdrawal control are listed below.</p>}</section><SignedConsentHistory request={request} revision={signatureRevision}/><ConsentReviews request={request} onReauthenticate={onReauthenticate}/>{!staff&&<GuardianSigning request={request} onReauthenticate={onReauthenticate} showEmpty={path==='parent'}/>}</div><p className="consent-footnote">Sharing choices, signatures and verified permission are separate steps. Contacts do not automatically receive access.</p></div>;
 }
+
