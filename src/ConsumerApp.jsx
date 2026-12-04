@@ -2,6 +2,7 @@ import React, {useEffect, useState, useCallback} from "react";
 import {PublicClientApplication, InteractionRequiredAuthError} from "@azure/msal-browser";
 import StaffOnboarding from "./StaffOnboarding.jsx";
 import DemoApp from "./ThriveApp.jsx";
+import PersonalConsent from "./PersonalConsent.jsx";
 
 const enabled = import.meta.env.VITE_CONSUMER_AUTH_ENABLED === "true";
 const clientId = import.meta.env.VITE_CIAM_CLIENT_ID;
@@ -105,6 +106,7 @@ export default function ConsumerApp() {
         <button disabled={busy} onClick={signOut}>Sign out</button>
         <p>Wellness records, care-team access and messaging are still being prepared.</p>
         {verified&&<StaffOnboarding request={request}/>}
+        {verified&&<PersonalConsent request={request}/>}
       </> : <>
         <h2>Create an account or sign in</h2>
         <p>Continue to our secure sign-in page to register using an email verification code. Available social sign-in options appear there.</p>
