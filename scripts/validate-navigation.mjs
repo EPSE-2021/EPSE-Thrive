@@ -6,7 +6,10 @@ const entry=readFileSync("src/main.jsx","utf8");
 const source=readFileSync("src/ExploreCreate.jsx","utf8");
 const pkg=JSON.parse(readFileSync("package.json","utf8"));
 const workflow=readFileSync(".github/workflows/deploy.yml","utf8");
+const accountApp=readFileSync("src/ConsumerApp.jsx","utf8");
 const checks=[
+ ["Signed-in account opens the original Home",()=>{assert.match(accountApp,/if \(account && !accountTools\) return <DemoApp/);assert.match(html,/if\(accountLabel && \(!signedIn \|\| page==="home"\)\)/);assert.match(html,/<Home setRole=.*?nav=\{openFromHome\}/);}],
+ ["Wellness Toolkit and Mood History reach their saved screens",()=>{assert.match(html,/wellness:<WellnessToolkit nav=\{nav\}\/>/);assert.match(html,/mood:<MoodHistoryPage\/>/);}],
  ["Vite builds root index.html",()=>{assert.match(pkg.scripts.build,/vite build/);assert.match(shell,/<div id="root"><\/div>/);assert.match(shell,/type="module" src="\/src\/main.jsx"/);assert.doesNotMatch(shell,/text\/babel|unpkg.com/);}],
  ["Single module root render",()=>{assert.match(entry,/from "\.\/ConsumerApp.jsx"/);assert.equal((entry.match(/createRoot/g)||[]).length,1);assert.doesNotMatch(html,/ReactDOM|root\.render/);}],
  ["Explore route and consumer role menus",()=>{assert.match(html,/explore:<ExploreCreate\/>/);for(const role of ["Youth","Family","Veteran"]){const block=html.match(new RegExp(role+": \\[([\\s\\S]*?)(?=\\n    (?:Youth|Family|Veteran|School|Provider|Admin):|\\n  };)"));assert.ok(block,role+" menu missing");assert.match(block[0],/id:"explore"/,role+" explore link missing");}}],

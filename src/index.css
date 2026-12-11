@@ -41,3 +41,33 @@
       .sidebar-desktop{display:none!important}
       .main-area{height:auto!important;overflow:visible!important}
     }
+.prototype-home { height: 100dvh; overflow-y: auto; background: var(--bg); }
+.prototype-home > header { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; padding: 1rem clamp(1rem, 4vw, 3rem); background: var(--card); }
+.prototype-home > header strong { margin-right: auto; }
+.prototype-home > header button { padding: .5rem .8rem; cursor: pointer; }
+.prototype-home > main { max-width: 1200px; margin: auto; padding: 1rem clamp(1rem, 4vw, 3rem); }
+.prototype-home > main > p { margin: 0 0 .75rem; color: var(--tx3); }
+
+.wellness-toolkit {background:#FFF8F2;border-radius:20px;}
+.wellness-toolkit h1 {color:var(--indigo);margin-bottom:10px;}
+.wellness-toolkit p {margin-bottom:18px;}
+.wellness-toolkit button {padding:10px 14px;border-radius:10px;border:1px solid var(--bdr);background:var(--card);color:var(--indigo);font-weight:700;cursor:pointer;min-height:44px;}
+.wellness-toolkit nav {margin-top:20px;}
+.toolkit-selectors {display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:22px 0;}
+.toolkit-selectors label {font-weight:800;font-size:14px;color:var(--indigo);}
+.toolkit-selectors select {display:block;margin-top:7px;}
+.toolkit-activity-heading {display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:22px;}
+.toolkit-activity-heading h2 {font-size:25px;color:var(--indigo);}
+.toolkit-guidance {display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:28px;}
+.toolkit-guidance h3 {font-size:17px;color:var(--teal-p);margin-bottom:14px;}
+.toolkit-guidance ol {padding-left:24px;}
+.toolkit-guidance li {padding:4px 0 8px 5px;}
+.toolkit-guidance aside {background:#FFF1E6;padding:20px;border-radius:14px;align-self:start;}
+.toolkit-tip {border-top:1px solid #F2D5BC;padding-top:14px;}
+.toolkit-breathing {text-align:center;margin-top:26px;}
+.toolkit-breath-circle {width:140px;height:140px;display:grid;place-items:center;border-radius:50%;background:var(--teal-mid);color:#16453F;margin:20px auto 28px;}
+.toolkit-footer-links {display:flex;gap:12px;flex-wrap:wrap;margin:20px 0;}
+@media(max-width:800px){.toolkit-selectors,.toolkit-guidance{grid-template-columns:1fr}.toolkit-activity-heading{flex-wrap:wrap}}
+.wellness-toolkit,.youth-journal {border:1px solid #F4DDCC;box-shadow:0 6px 24px rgba(99,58,25,.04);}
+.toolkit-selectors select {background:#FFFFFF;border-color:#D3E7E2;}
+.toolkit-guidance aside {border:1px solid #F4D8C2;}

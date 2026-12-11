@@ -6,7 +6,10 @@ assert.doesNotMatch(html,/email\.includes|type=["']password["']/);
 assert.match(html,/accountMode!=="demo"/);
 assert.match(html,/DEMO_USERS\.some/);
 assert.match(html,/onSignIn\(\{\.\.\.user, accountMode:"demo"\}\)/);
-assert.match(html,/Real accounts and registration are not yet available/);
+assert.doesNotMatch(html,/identityUnavailable|Coming soon/);
+for (const method of ['microsoft','google','email']) {
+  assert.ok(html.includes('onAccountSignIn("'+method+'")'),method+' sign-in is disconnected');
+}
 assert.match(html,/explore:<ExploreCreate\/>/);
 console.log('PASS: provider impersonation removed; fictional accounts isolated; Explore & Create preserved');
 

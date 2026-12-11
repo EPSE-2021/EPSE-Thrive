@@ -551,6 +551,7 @@ const GlobalSearch=({nav,onClose})=>{
 const PAGE_META={
   home:{label:"Home",parent:null},
   youth:{label:"Dashboard",parent:"home"},
+  wellness:{label:"My Wellness Toolkit",parent:"youth"},
   explore:{label:"Explore & Create",parent:"home"},
   journal:{label:"Wellness Journal",parent:"youth"},
   mood:{label:"Mood History",parent:"youth"},
@@ -704,16 +705,10 @@ const POP_SIGN_IN_LABEL = {
   VETERAN:      {label:"Veteran",      icon:"🎖️", sub:"Military / Veteran"},
 };
 
-const SignInPage = ({onSignIn}) => {
-  const[step, setStep] = useState("choose");        // choose | microsoft | google | demo
+const SignInPage = ({onSignIn, onAccountSignIn, busy, error}) => {
+  const[step, setStep] = useState(onAccountSignIn ? "choose" : "demo");
   const[loading, setLoading] = useState(false);
   const[loadingText, setLoadingText] = useState("");
-  const[error, setError] = useState("");
-  // Real identity is disabled until the existing Entra registration is reviewed.
-  // Never collect provider credentials or infer authorization from email text.
-  const identityUnavailable = () => {
-    setError("Real account sign-in is not yet available. Use the fictional demo to explore.");
-  };
 
   const handleDemoLogin = (user) => {
     setLoading(true);
@@ -748,11 +743,11 @@ const SignInPage = ({onSignIn}) => {
         {!loading&&step==="choose"&&(
           <div style={{background:"white",borderRadius:"var(--r-lg)",padding:"44px 40px",boxShadow:"0 24px 64px rgba(0,0,0,.28)"}}>
             <h1 style={{fontSize:23,fontWeight:900,color:"#111827",marginBottom:6,textAlign:"center"}}>Sign in to EPSE-Thrive</h1>
-            <p style={{fontSize:14,color:"#6B7280",textAlign:"center",marginBottom:32,lineHeight:1.6}}>Secure resilience and support coordination platform.<br/>Fictional demo only. Real accounts and registration are not yet available.</p>
+            <p style={{fontSize:14,color:"#6B7280",textAlign:"center",marginBottom:32,lineHeight:1.6}}>Choose how you sign in to EPSE-Thrive.</p>
 
             {error&&<p role="alert" style={{color:"#B91C1C",marginBottom:16}}>{error}</p>}
             {/* Microsoft button */}
-            <button onClick={identityUnavailable}
+            <button disabled={busy} onClick={()=>onAccountSignIn("microsoft")}
               style={{width:"100%",display:"flex",alignItems:"center",gap:14,padding:"15px 20px",borderRadius:"var(--r-sm)",border:"2px solid #E5E7EB",background:"white",cursor:"pointer",marginBottom:12,fontFamily:"inherit",transition:"all .15s",minHeight:58}}
               onMouseEnter={e=>{e.currentTarget.style.borderColor="#2F3E9E";e.currentTarget.style.background="#ECEEFF";}}
               onMouseLeave={e=>{e.currentTarget.style.borderColor="#E5E7EB";e.currentTarget.style.background="white";}}>
@@ -766,11 +761,10 @@ const SignInPage = ({onSignIn}) => {
                 <div style={{fontSize:15,fontWeight:700,color:"#111827"}}>Continue with Microsoft</div>
                 <div style={{fontSize:12,color:"#6B7280"}}>Microsoft Entra ID · Azure · Microsoft 365</div>
               </div>
-              <span style={{fontSize:12,background:"#ECEEFF",color:"#2F3E9E",padding:"3px 9px",borderRadius:99,fontWeight:700}}>Coming soon</span>
             </button>
 
             {/* Google button */}
-            <button onClick={identityUnavailable}
+            <button disabled={busy} onClick={()=>onAccountSignIn("google")}
               style={{width:"100%",display:"flex",alignItems:"center",gap:14,padding:"15px 20px",borderRadius:"var(--r-sm)",border:"2px solid #E5E7EB",background:"white",cursor:"pointer",marginBottom:32,fontFamily:"inherit",transition:"all .15s",minHeight:58}}
               onMouseEnter={e=>{e.currentTarget.style.borderColor="#DB4437";e.currentTarget.style.background="#FFF5F5";}}
               onMouseLeave={e=>{e.currentTarget.style.borderColor="#E5E7EB";e.currentTarget.style.background="white";}}>
@@ -782,12 +776,15 @@ const SignInPage = ({onSignIn}) => {
               </svg>
               <div style={{textAlign:"left",flex:1}}>
                 <div style={{fontSize:15,fontWeight:700,color:"#111827"}}>Continue with Google</div>
-                <div style={{fontSize:12,color:"#6B7280"}}>Gmail · Google Workspace · School accounts</div>
+                <div style={{fontSize:12,color:"#6B7280"}}>Choose Google on the secure sign-in page</div>
               </div>
             </button>
 
+            <div style={{textAlign:"center",marginBottom:16}}>
+              <button disabled={busy} onClick={()=>onAccountSignIn("email")}>Sign in with an email code</button>
+            </div>
             <div style={{textAlign:"center",marginBottom:12}}>
-              <button onClick={()=>setStep("demo")} style={{background:"none",border:"none",cursor:"pointer",fontSize:13.5,color:"#6B7280",fontFamily:"inherit",textDecoration:"underline",textDecorationColor:"#D1D5DB"}}>
+              <button disabled={busy} onClick={()=>setStep("demo")} style={{background:"none",border:"none",cursor:"pointer",fontSize:13.5,color:"#6B7280",fontFamily:"inherit",textDecoration:"underline",textDecorationColor:"#D1D5DB"}}>
                 Exploring the prototype? Try a demo experience →
               </button>
             </div>
@@ -801,7 +798,7 @@ const SignInPage = ({onSignIn}) => {
         {/* Step: Demo Experience — post-login role selector */}
         {!loading&&step==="demo"&&(
           <div style={{background:"white",borderRadius:"var(--r-lg)",padding:"40px",boxShadow:"0 24px 64px rgba(0,0,0,.28)"}}>
-            <button onClick={()=>setStep("choose")} style={{background:"none",border:"none",cursor:"pointer",fontSize:13,color:"#6B7280",fontFamily:"inherit",marginBottom:20,display:"flex",alignItems:"center",gap:6}}>← Back</button>
+            {onAccountSignIn&&<button onClick={()=>setStep("choose")} style={{background:"none",border:"none",cursor:"pointer",fontSize:13,color:"#6B7280",fontFamily:"inherit",marginBottom:20,display:"flex",alignItems:"center",gap:6}}>← Back</button>}
             <h1 style={{fontSize:22,fontWeight:900,color:"#111827",marginBottom:6,textAlign:"center"}}>Demo Experience</h1>
             <p style={{fontSize:14,color:"#6B7280",textAlign:"center",marginBottom:28,lineHeight:1.6}}>Choose a role to explore the platform.<br/>All data is fictional — this is a prototype demonstration.</p>
             <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,marginBottom:20}}>
@@ -890,6 +887,7 @@ const Sidebar=({page,nav,role,dark,setDark,collapsed,setCollapsed,onSearch,curre
       ]},
       {label:"Wellness Tools", items:[
         {id:"explore",e:"🎨",label:"Explore & Create"},
+        {id:"wellness",e:"🌿",label:"My Wellness Toolkit"},
         {id:"safety",  e:"🛡️", label:"Safety Plan"},
         {id:"progress",e:"🎯", label:"Goal Tracker"},
         {id:"telehealth",e:"📹",label:"Telehealth"},
@@ -898,6 +896,7 @@ const Sidebar=({page,nav,role,dark,setDark,collapsed,setCollapsed,onSearch,curre
     Family: [
       {label:"Main", items:[
         {id:"explore",e:"🎨",label:"Explore & Create"},
+        {id:"wellness",e:"🌿",label:"My Wellness Toolkit"},
         {id:"home",       e:"🏠", label:"Home"},
         {id:"family",     e:"🏡", label:"Family Dashboard"},
         {id:"journal",    e:"📓", label:"Wellness Journal"},
@@ -910,6 +909,7 @@ const Sidebar=({page,nav,role,dark,setDark,collapsed,setCollapsed,onSearch,curre
     Veteran: [
       {label:"Main", items:[
         {id:"explore",e:"🎨",label:"Explore & Create"},
+        {id:"wellness",e:"🌿",label:"My Wellness Toolkit"},
         {id:"home",        e:"🏠", label:"Home"},
         {id:"veteran",     e:"🎖️", label:"Veteran Dashboard"},
         {id:"journal",     e:"📓", label:"Wellness Journal"},
@@ -4931,7 +4931,7 @@ const Home=({nav,setRole})=>(
 // ══════════════════════════════════════════════════════════
 // ROOT APP
 // ══════════════════════════════════════════════════════════
-function App(){
+function App({onAccountSignIn, onAccountSignOut, accountLabel, onOpenAccount, busy=false, error=""}){
   const[page,setPage]=useState("home");
   const[mobileMenuOpen,setMobileMenuOpen]=useState(false);
   const[role,setRole]=useState("Admin");
@@ -4946,6 +4946,7 @@ function App(){
   const[lang,setLang]=useState("en");
   const[simpleMode,setSimpleMode]=useState(false);
   const mainRef=useRef(null);
+  const homeRole=useRef(null);
 
   useEffect(()=>{
     if(dark){document.body.classList.add("dark");}else{document.body.classList.remove("dark");}
@@ -4980,7 +4981,7 @@ function App(){
     return()=>{window.removeEventListener("popstate",restore);window.removeEventListener("hashchange",restore);};
   },[]);
 
-  const handleSignIn=(user)=>{
+  const handleSignIn=(user, destination)=>{
     if(user.accountMode!=="demo" || !DEMO_USERS.some(u=>u.id===user.id)) return;
     // Normalize role first
     const roleMap={Youth:"Youth",Parent:"Family",Family:"Family",Veteran:"Veteran",School:"School",Provider:"Provider",Admin:"Admin"};
@@ -5000,7 +5001,7 @@ function App(){
     // Set all state in one synchronous batch — no setTimeout needed
     setCurrentUser(user);
     setRole(mappedRole);
-    setPage(dest);
+    nav(destination || dest);
     setSignedIn(true);
     setDisclaimerAccepted(true);
     setShowOnboarding(false);
@@ -5011,16 +5012,37 @@ function App(){
     setCurrentUser(null);
     setDisclaimerAccepted(false);
     setPage("home");
+    onAccountSignOut?.();
   };
   const roleDefaults={Youth:"youth",Family:"family",Parent:"family",Veteran:"veteran",School:"school",Provider:"provider",Admin:"coordinator"};
   const setRoleNav=r=>{if(currentUser?.accountMode!=="demo")return;setRole(r);setShowOnboarding(false);nav(roleDefaults[r]||"home");};
+
+  const openFromHome=destination=>{
+    const role=homeRole.current || (destination==="impact" ? "Admin" : "Youth");
+    homeRole.current=null;
+    const sample=role==="Veteran" ? DEMO_USERS.find(user=>user.veteran) : DEMO_USERS.find(user=>user.role===role);
+    if(sample)handleSignIn({...sample,role,accountMode:"demo"},destination);
+  };
+
+  // The public Home uses the original prototype screens and fictional records.
+  // Real account operations remain in ConsumerApp behind API verification.
+  if(accountLabel && (!signedIn || page==="home")) return <div className="prototype-home">
+    <header><strong>EPSE-Thrive</strong><span>{accountLabel}</span>
+      {onOpenAccount&&<button onClick={onOpenAccount}>Account services</button>}
+      <button onClick={onAccountSignOut}>Sign out</button></header>
+    <main>{error&&<p role="alert">{error}</p>}
+      <p>Prototype · Fictional demonstration data</p>
+      <Home setRole={role=>{homeRole.current=role;}} nav={openFromHome}/>
+    </main>
+  </div>;
 
   const routes={
     home:<Home nav={nav} setRole={setRoleNav}/>,
     youth:<YouthDash nav={nav} currentUser={currentUser}/>,
     explore:<ExploreCreate/>,
+    wellness:<WellnessToolkit nav={nav}/>,
     journal:<JournalPage currentUser={currentUser}/>,
-    mood:<JournalPage currentUser={currentUser}/>,
+    mood:<MoodHistoryPage/>,
     family:<ParentDash nav={nav}/>,
     veteran:<VeteranDash nav={nav} currentUser={currentUser}/>,
     school:<SchoolForm/>,
@@ -5053,7 +5075,7 @@ function App(){
   return(
     <>
       {!signedIn&&(
-        <SignInPage onSignIn={handleSignIn}/>
+        <SignInPage onSignIn={handleSignIn} onAccountSignIn={onAccountSignIn} busy={busy} error={error}/>
       )}
       {signedIn&&!disclaimerAccepted&&(
         <DisclaimerModal onAccept={()=>setDisclaimerAccepted(true)}/>
@@ -5164,5 +5186,55 @@ function ExploreCreate(){
  <p style={{marginTop:28,fontSize:13}}>Activities are for general well-being and learning, not medical treatment. Stop any activity that causes discomfort.</p></main>;
 }
 
+
+const wellnessActivities = [
+ {id:"ground",category:"Calm & Coping",title:"5–4–3–2–1 Grounding",minutes:5,steps:["Name five things you can see.","Notice four things you can feel.","Listen for three sounds.","Notice two scents.","Notice one taste or take a slow comfortable breath."]},
+ {id:"breath",category:"Breathing",title:"Gentle Breathing",minutes:2,steps:["Breathe comfortably; don't force or hold your breath.","Follow the expanding and contracting circle.","Stop or return to normal breathing whenever you want."]},
+ {id:"art",category:"Creative Expression",title:"Drawing: your happy place",minutes:15,steps:["Choose pencils, paint, or a digital canvas.","Draw a place—real or imagined—where you feel comfortable.","Add three details that make it yours."]},
+ {id:"move",category:"Physical Fitness",title:"Exercise routine: a movement break",minutes:5,steps:["March or walk gently for one minute.","Roll shoulders slowly for thirty seconds.","Stretch arms comfortably.","Walk or move at your own pace for two minutes.","Cool down gently; stop if uncomfortable."]},
+ {id:"cook",category:"Cook & Nourish",title:"Colorful Yogurt Bowl",minutes:5,steps:["Check ingredients for allergies.","Spoon plain yogurt into a bowl.","Add washed berries or sliced fruit.","Top with oats or seeds if suitable.","Enjoy; substitute dairy-free yogurt if preferred."]},
+ {id:"craft",category:"Creative Expression",title:"Crocheting: your first chain",minutes:10,steps:["Gather yarn and a suitable crochet hook.","Make a slip knot and place it on the hook.","Wrap yarn over the hook and pull through the loop.","Repeat slowly to create a chain.","Try making ten chain stitches."]},
+ {id:"body",category:"Calm & Coping",title:"Body scan meditation",minutes:5,steps:["Find a comfortable position.","Notice how your feet, shoulders and hands feel without trying to change anything.","Pause or stop whenever you want."]},
+ {id:"journal",category:"Calm & Coping",title:"Mood journal",minutes:5,steps:["Choose a mood in your Wellness Journal.","Pick a prompt or write in your own words.","Reflect on one small step for tomorrow."]},
+ {id:"music",category:"Music",title:"Calm playlist",minutes:10,steps:["Choose music you enjoy from your own library.","Keep the volume comfortable.","Notice how the music makes you feel. Switch songs or pause whenever you like."]},
+ {id:"run",category:"Physical Fitness",title:"Running",minutes:10,steps:["Choose a safe place and a comfortable pace.","Start with walking if you prefer.","Take breaks as needed; stop if uncomfortable."]},
+ {id:"dance",category:"Physical Fitness",title:"Dancing",minutes:10,steps:["Make room to move safely.","Put on a favorite song from your own library.","Move in a way that feels comfortable to you."]},
+ {id:"yoga",category:"Physical Fitness",title:"Yoga",minutes:10,steps:["Choose gentle stretches you already know.","Move slowly without forcing a stretch.","Rest or stop if uncomfortable."]},
+ {id:"sing",category:"Music",title:"Singing",minutes:10,steps:["Choose a song or melody you like.","Hum or sing at a comfortable volume.","Try writing a few lines of your own lyrics."]},
+ {id:"sew",category:"Creative Expression",title:"Sewing",minutes:15,steps:["Choose a simple fabric project.","Ask for help with tools or needles when needed.","Work at your own pace and put tools away when finished."]},
+];
+function WellnessToolkit({nav}){
+ const [category,setCategory]=useState("Calm & Coping");
+ const [selected,setSelected]=useState("ground");
+ const [favorites,setFavorites]=useState([]);
+ const favorite=id=>setFavorites(saved=>saved.includes(id)?saved.filter(item=>item!==id):[...saved,id]);
+
+ const [phase,setPhase]=useState("In");
+ const [running,setRunning]=useState(false);
+ const categories=[...new Set(wellnessActivities.map(x=>x.category)),"Create Music"];
+ const visible=wellnessActivities.filter(x=>x.category===category);
+ const activity=visible.find(x=>x.id===selected)||visible[0];
+ useEffect(()=>{if(!running)return;const id=setInterval(()=>setPhase(p=>p==="In"?"Out":"In"),4000);return()=>clearInterval(id)},[running]);
+ const changeCategory=value=>{setCategory(value);setSelected(wellnessActivities.find(a=>a.category===value)?.id||"");setRunning(false);setPhase("In");};
+ return <div className="pg wellness-toolkit">
+ <EW>Wellness</EW><h1>My Wellness Toolkit</h1><p>Choose what you need today. Your tools, tips and exercise will appear below.</p>
+ <div className="toolkit-selectors">
+  <label>Wellness area<select style={iSt} value={category} onChange={e=>changeCategory(e.target.value)}>{categories.map(c=><option key={c}>{c}</option>)}</select></label>
+  {activity&&<label>Choose an activity<select style={iSt} value={activity.id} onChange={e=>{setSelected(e.target.value);setRunning(false);setPhase("In");}}>{visible.map(a=><option key={a.id} value={a.id}>{a.title}</option>)}</select></label>}
+ </div>
+ {category==="Create Music"?<Card><h2>Create Music</h2><p>Music creation is a planned feature. You can explore Singing and Calm playlist in Music now.</p><Btn onClick={()=>changeCategory("Music")}>Explore music activities</Btn></Card>:activity&&<section className="toolkit-detail" aria-label="Selected wellness activity" aria-live="polite">
+  <Card>
+   <div className="toolkit-activity-heading"><div><EW>{activity.category} · About {activity.minutes} minutes</EW><h2>{activity.title}</h2></div><button className="toolkit-favorite" aria-pressed={favorites.includes(activity.id)} onClick={()=>favorite(activity.id)}>{favorites.includes(activity.id)?"★ Favorite":"☆ Favorite"}</button></div>
+   <div className="toolkit-guidance">
+    <section><h3>Your exercise</h3><ol>{activity.steps.map((step,i)=><li key={i}>{step}</li>)}</ol>{activity.id==="journal"&&nav&&<Btn onClick={()=>nav("journal")}>Open Wellness Journal →</Btn>}
+    {activity.id==="breath"&&<div className="toolkit-breathing"><div className="toolkit-breath-circle" style={{transform:running&&phase==="In"?"scale(1.12)":"scale(1)",transition:"transform 4s ease"}}>{running?(phase==="In"?"Breathe in":"Breathe out"):"At your pace"}</div><Btn onClick={()=>setRunning(x=>!x)}>{running?"Stop breathing guide":"Start breathing guide"}</Btn></div>}</section>
+    <aside><h3>Tools & tips</h3><p>{["music","sing","dance"].includes(activity.id)?"Use music from your own library and keep the volume comfortable. This toolkit does not play or generate music yet.":["art","craft","sew"].includes(activity.id)?"Gather the materials listed in your exercise. Start with a small project and ask for help with unfamiliar tools.":activity.id==="cook"?"Check ingredients and allergies first. Ask for help with food preparation if needed.":"Choose a comfortable, safe space. Go at your own pace, adapt the activity to what works for you, and pause whenever you want."}</p><p className="toolkit-tip">There is no score to achieve. A small step counts.</p></aside>
+   </div>
+  </Card>
+ </section>}
+ {nav&&<div className="toolkit-footer-links"><button onClick={()=>nav("journal")}>Wellness Journal →</button><button onClick={()=>nav("resources")}>Support & crisis resources →</button></div>}
+ <p className="journal-demo-note">Activities are for general well-being and learning. Favorites are temporary in this demo.</p>
+ </div>;
+}
 
 export default App;
